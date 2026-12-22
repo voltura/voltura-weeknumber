@@ -119,7 +119,9 @@ public partial class App : System.Windows.Application
                     privateBytesBefore = privateBytes,
                     privateBytesAfter = process.PrivateMemorySize64,
                     windowCreated = _runtime.IsWindowCreated,
-                    window = _runtime.IsWindowCreated ? (object)WindowDpiDiagnostics.Capture(_runtime.Window) : null,
+                    window = _runtime.IsWindowCreated
+                        ? (object)WindowDpiDiagnostics.Capture(_runtime.Window)
+                        : null,
                 };
 
                 Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
@@ -168,6 +170,7 @@ public partial class App : System.Windows.Application
 
                     browser.ZoomOut(Ui.CalendarZoom.Year);
                     browser.Today();
+                    _runtime.Window.CalendarPage.RevealCurrentMonth();
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                     Capture(_runtime.Window, Path.Combine(output, "calendar-year-" + theme + ".png"));
                     browser.ShowMonth(browser.Anchor);

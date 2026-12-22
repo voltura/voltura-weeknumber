@@ -133,7 +133,8 @@ internal sealed class UpdateService : IAsyncDisposable
     public async Task CheckAsync()
     {
         await _restoring;
-        if (!Eligible || State.Busy || !await _gate.WaitAsync(0, _stop.Token))
+
+        if (_stop.IsCancellationRequested || !Eligible || State.Busy || !await _gate.WaitAsync(0, _stop.Token))
         {
             return;
         }

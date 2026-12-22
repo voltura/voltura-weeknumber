@@ -18,6 +18,24 @@ public sealed partial class InstallerLocalizationTests
             LanguageCatalog.All.Select(language => (language.Id, language.NativeName)),
             languages.Select(match => (match.Groups[1].Value, match.Groups[3].Value)));
 
+        var stages = StageDeclarations().Matches(source);
+
+        Assert.Equal(languages.Select(match => match.Groups[2].Value).Order(),
+            stages.Select(match => match.Groups[1].Value).Order());
+
+        foreach (Match stage in stages)
+        {
+            var labels = stage.Groups[2].Captures;
+
+            Assert.Equal(6, labels.Count);
+
+            foreach (Capture label in labels)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(label.Value));
+                Assert.DoesNotContain('\uFFFD', label.Value);
+            }
+        }
+
         var messages = MessageDeclarations().Matches(source);
 
         Assert.Equal(languages.Count, messages.Count);
@@ -35,6 +53,9 @@ public sealed partial class InstallerLocalizationTests
             }
         }
     }
+
+    [GeneratedRegex("(?m)^!insertmacro VolturaStages (\\w+)(?:\\s+\\\\\\s+\"([^\"]+)\"){6}")]
+    private static partial Regex StageDeclarations();
 
     [GeneratedRegex("(?m)^!insertmacro VolturaLanguage \"([^\"]+)\" \"([^\"]+)\" \"([^\"]+)\"")]
     private static partial Regex LanguageDeclarations();

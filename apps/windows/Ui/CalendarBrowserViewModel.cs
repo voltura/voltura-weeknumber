@@ -80,6 +80,11 @@ internal sealed class CalendarBrowserViewModel : INotifyPropertyChanged
 
     internal void SetActive(bool active)
     {
+        if (_active == active)
+        {
+            return;
+        }
+
         _active = active;
 
         if (active)
@@ -261,9 +266,9 @@ internal sealed class CalendarBrowserViewModel : INotifyPropertyChanged
         return new(week, number, range, accessible, current, days);
     }
 
-    private string CompactDate(DateOnly date) => date.ToString(
+    private string CompactDate(DateOnly date) =>
         date.Year != Anchor.Year || IsWeek
-            ? "d"
-            : Strings.Current.Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal),
-        Strings.Current.Culture);
+            ? date.ToString("d", WeekInput.EntryCulture)
+            : date.ToString(Strings.Current.Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal),
+                Strings.Current.Culture);
 }

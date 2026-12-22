@@ -23,18 +23,25 @@ public partial class MainWindow
 
         var compact = args.NewSize.Width < 625;
 
-        Grid.SetRow(SelectedWeekCopy, compact ? 1 : 0);
-        Grid.SetColumn(SelectedWeekCopy, compact ? 0 : 2);
-        Grid.SetColumnSpan(SelectedWeekCopy, compact ? 3 : 1);
-        SelectedWeekCopy.Margin = compact ? new Thickness(0, 12, 0, 0) : new Thickness(10, 0, 0, 0);
+        Grid.SetRow(SelectedWeekCopy, compact
+            ? 1
+            : 0);
+        Grid.SetColumn(SelectedWeekCopy, compact
+            ? 0
+            : 2);
+        Grid.SetColumnSpan(SelectedWeekCopy, compact
+            ? 3
+            : 1);
+        SelectedWeekCopy.Margin = compact
+            ? new Thickness(0, 12, 0, 0)
+            : new Thickness(10, 0, 0, 0);
     }
 
     private void DateEdited(object sender, TextChangedEventArgs args)
     {
-        if (!_committing && DateEditor is { IsKeyboardFocused: true } editor
-            && editor.Text != DateInput.SelectedDate?.ToString("d", CultureInfo.CurrentCulture))
+        if (!_committing && DateEditor is { IsKeyboardFocused: true } editor)
         {
-            CalendarModel.BeginInput();
+            CalendarModel.SetEditing(editor.Text != DateInput.SelectedDate?.ToString("d", WeekInput.EntryCulture));
         }
     }
 
@@ -49,6 +56,7 @@ public partial class MainWindow
 
         // WPF otherwise restores the old date on invalid input. Clear both the result
         // and the editor so that a previous week cannot be copied by accident.
+
         if (picker == owner.DateInput)
         {
             owner.ResolveText(args.Text);
@@ -56,14 +64,14 @@ public partial class MainWindow
         else
         {
             picker.SetCurrentValue(DatePicker.SelectedDateProperty, null);
-            owner.CalendarModel.Status = $"{Strings.Current["ChooseDate"]} · {CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern}";
+            owner.CalendarModel.Status = $"{Strings.Current["ChooseDate"]} · {WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern}";
         }
     }
 
     private void CommitOnBlur(object sender, KeyboardFocusChangedEventArgs args)
     {
         if (!_committing && args.OldFocus == DateEditor && !DateInput.IsDropDownOpen
-            && DateEditor is { } editor && editor.Text != DateInput.SelectedDate?.ToString("d", CultureInfo.CurrentCulture))
+            && DateEditor is { } editor && editor.Text != DateInput.SelectedDate?.ToString("d", WeekInput.EntryCulture))
         {
             ResolveText(editor.Text);
         }
@@ -73,6 +81,13 @@ public partial class MainWindow
     {
         if (_committing)
         {
+            return;
+        }
+
+        if (DateInput.SelectedDate is { } selected && text == selected.ToString("d", WeekInput.EntryCulture))
+        {
+            CalendarModel.SetEditing(false);
+
             return;
         }
 
@@ -93,7 +108,7 @@ public partial class MainWindow
             }
 
             model.ResolveInput(input);
-            DateInput.SetCurrentValue(DatePicker.TextProperty, model.SelectedDate?.ToString("d", CultureInfo.CurrentCulture) ?? "");
+            DateInput.SetCurrentValue(DatePicker.TextProperty, model.SelectedDate?.ToString("d", WeekInput.EntryCulture) ?? "");
 
             if (input is { AmbiguousYear: { } year, AmbiguousWeek: { } week })
             {

@@ -33,15 +33,17 @@ internal static class WeekReferenceFormatter
         IEnumerable<WeekReference> references,
         WeekReferenceFormat format,
         CultureInfo culture,
-        string weekNumberPattern
+        string weekNumberPattern,
+        CultureInfo? numberCulture = null
     ) => string.Join(Environment.NewLine, references.Select(reference =>
-        FormatOne(reference, format, culture, weekNumberPattern)).Distinct(StringComparer.Ordinal));
+        FormatOne(reference, format, culture, weekNumberPattern, numberCulture ?? WeekInput.EntryCulture)).Distinct(StringComparer.Ordinal));
 
     private static string FormatOne(
         WeekReference reference,
         WeekReferenceFormat format,
         CultureInfo culture,
-        string weekNumberPattern
+        string weekNumberPattern,
+        CultureInfo numberCulture
     )
     {
         if (format is WeekReferenceFormat.Iso or WeekReferenceFormat.IsoCode)
@@ -63,21 +65,26 @@ internal static class WeekReferenceFormatter
         var number = reference.Number.ToString("D2", CultureInfo.InvariantCulture);
         var start = reference.Range.Start;
         var end = reference.Range.End;
-
         var label = culture.TwoLetterISOLanguageName == "sv"
             ? $"v. {reference.Number}"
             : string.Format(culture, weekNumberPattern, reference.Number);
         var year = reference.Year ?? reference.Anchor.Year;
+        var datePattern = culture.TwoLetterISOLanguageName switch
+        {
+            "ja" or "zh" or "yue" => "yyyy年M月d日",
+            "ko" => "yyyy년 M월 d일",
+            _ => "d MMMM yyyy",
+        };
 
         return format switch
         {
             WeekReferenceFormat.Number => reference.Number.ToString(CultureInfo.InvariantCulture),
             WeekReferenceFormat.Label => label,
             WeekReferenceFormat.LabelYear => $"{label} {year}",
-            WeekReferenceFormat.Dates => $"{start.ToString("d MMMM yyyy", culture)} – {end.ToString("d MMMM yyyy", culture)}",
+            WeekReferenceFormat.Dates => $"{start.ToString(datePattern, culture)} – {end.ToString(datePattern, culture)}",
             WeekReferenceFormat.First => start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             WeekReferenceFormat.Last => end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            WeekReferenceFormat.Short => $"W{number} · {start.ToString("d", culture)}–{end.ToString("d", culture)}",
+            WeekReferenceFormat.Short => $"W{number} · {start.ToString("d", numberCulture)}–{end.ToString("d", numberCulture)}",
             WeekReferenceFormat.Localized =>
                 $"{string.Format(culture, weekNumberPattern, number)} · {start.ToString("D", culture)} – {end.ToString("D", culture)}",
             _ => throw new ArgumentOutOfRangeException(nameof(format)),

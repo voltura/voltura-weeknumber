@@ -28,6 +28,7 @@ public sealed class WeekReferenceTests
             Format(new(2026, 9, 9), WeekReferenceFormat.Localized, "sv"));
         Assert.Equal("W37 · 2026-09-07–2026-09-13",
             Format(new(2026, 9, 9), WeekReferenceFormat.Short, "sv"));
+        Assert.Equal("2026年9月7日 – 2026年9月13日", Format(new(2026, 9, 9), WeekReferenceFormat.Dates, "ja"));
         Assert.StartsWith("第37週 · 2026年9月7日", Format(new(2026, 9, 9), WeekReferenceFormat.Localized, "ja"));
         Assert.Equal("2026-W37 · 2026-09-07/2026-09-13",
             Format(new(2026, 9, 9), WeekReferenceFormat.Iso, "ja"));
@@ -46,7 +47,7 @@ public sealed class WeekReferenceTests
         Assert.Equal("2026-W36 · 2026-08-31/2026-09-06",
             WeekReferenceFormatter.Format(references, WeekReferenceFormat.Iso, culture, "Week {0}"));
         Assert.Equal("W37 · 06/09/2026–12/09/2026" + Environment.NewLine + "W36 · 05/09/2026–11/09/2026",
-            WeekReferenceFormatter.Format(references, WeekReferenceFormat.Short, culture, "Week {0}"));
+            WeekReferenceFormatter.Format(references, WeekReferenceFormat.Short, culture, "Week {0}", culture));
     }
 
     [Fact]
@@ -74,6 +75,6 @@ public sealed class WeekReferenceTests
 
         return WeekReferenceFormatter.Format(
             [new(date, result.Number, WeekCalculator.Range(date, new(CalendarMode.Iso), CultureInfo.InvariantCulture))],
-            format, strings.Culture, strings["WeekNumberFormat"]);
+            format, strings.Culture, strings["WeekNumberFormat"], strings.Culture);
     }
 }

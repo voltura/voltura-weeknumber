@@ -57,7 +57,9 @@ internal static class CalendarImportActions
                 {
                     var strings = Strings.Current;
                     var count = string.Format(strings.Culture, strings["CalendarEventCount"], imported.EventCount);
-                    var name = imported.Name.Length > 90 ? imported.Name[..90] + "…" : imported.Name;
+                    var name = imported.Name.Length > 90
+                        ? imported.Name[..90] + "…"
+                        : imported.Name;
                     var message = $"{strings["CalendarImportSuccessful"]}\n\n{name} · {count}\n{strings["Snapshot"]}";
 
                     if (dialog.ShowSuccess(owner, message))

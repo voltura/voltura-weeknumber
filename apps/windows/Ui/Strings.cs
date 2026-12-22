@@ -57,8 +57,14 @@ public sealed class Strings : INotifyPropertyChanged
             return $"{start.ToString("d", Culture)} – {end.ToString("d", Culture)}";
         }
 
-        var pattern = start.Year != end.Year ? "d MMM yyyy" : start.Month == end.Month ? "d" : "d MMM";
-        var first = pattern == "d" ? start.Day.ToString(Culture) : start.ToString(pattern, Culture);
+        var pattern = start.Year != end.Year
+            ? "d MMM yyyy"
+            : start.Month == end.Month
+                ? "d"
+                : "d MMM";
+        var first = pattern == "d"
+            ? start.Day.ToString(Culture)
+            : start.ToString(pattern, Culture);
 
         return $"{first}–{end.ToString("d MMM yyyy", Culture)}";
     }

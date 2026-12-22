@@ -24,6 +24,7 @@
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
         <Grid Background="Transparent">
           <Border Background="{TemplateBinding Background}" CornerRadius="18" IsHitTestVisible="False"/>
+          <Border x:Name="FocusRing" BorderBrush="{DynamicResource TextBrush}" BorderThickness="2" Margin="-2" CornerRadius="20" Visibility="Collapsed" IsHitTestVisible="False"/>
           <Border x:Name="Selection" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" CornerRadius="18" Visibility="Collapsed" IsHitTestVisible="False"/>
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
           <Ellipse x:Name="EventDot" Width="5" Height="5" Margin="0,-1,-1,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{DynamicResource AccentBrush}" Visibility="{Binding HasEvents, Converter={StaticResource VisibleIf}}" IsHitTestVisible="False"/>
@@ -31,7 +32,7 @@
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="Visibility" Value="Visible"/></Trigger>
           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Selection" Property="Visibility" Value="Visible"/></Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Selection" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
       <Style.Triggers>
@@ -85,10 +86,10 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate><DataTemplate>
             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border ui:CalendarExportActions.Target="Week" Focusable="True" Background="Transparent" Padding="4,0" Margin="0,4,4,4" BorderThickness="3,0,0,0" ToolTip="{Binding AccessibleName}" AutomationProperties.Name="{Binding AccessibleName}">
+              <ui:CalendarCell ui:CalendarExportActions.Target="Week" Focusable="True" Background="Transparent" Padding="4,0" Margin="0,4,4,4" BorderThickness="3,0,0,0" ToolTip="{Binding AccessibleName}" AutomationProperties.Name="{Binding AccessibleName}">
                 <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="Transparent"/><Style.Triggers><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></DataTrigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/></Trigger></Style.Triggers></Style></Border.Style>
                 <TextBlock Text="{Binding CompactNumberText}" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
-              </Border>
+              </ui:CalendarCell>
               <ItemsControl Grid.Column="1" ItemsSource="{Binding Days}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate>
                 <RadioButton ui:CalendarExportActions.Target="Day" Style="{StaticResource CalendarDay}" GroupName="SelectedCalendarDate" Click="DayClick" ToolTip="{Binding EventAccessibleName}" AutomationProperties.Name="{Binding EventAccessibleName}">
                   <RadioButton.IsChecked><MultiBinding Converter="{x:Static ui:TrayCalendarWindow.DatesMatch}" Mode="OneWay"><Binding Path="Date"/><Binding Path="SelectedDate" RelativeSource="{RelativeSource AncestorType=ui:TrayCalendarWindow}"/></MultiBinding></RadioButton.IsChecked>

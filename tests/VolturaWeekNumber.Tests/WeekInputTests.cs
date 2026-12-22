@@ -103,6 +103,46 @@ public sealed class WeekInputTests
 [Collection("WPF")]
 public sealed class WeekInputUiTests(WpfTestFixture fixture)
 {
+    [Theory]
+    [InlineData("0001-W01")]
+    [InlineData("1800-W01")]
+    [InlineData("9999-W52")]
+    public void GregorianDatesWorkBeyondRegionalCalendarBounds(string input) =>
+        fixture.Run(() =>
+        {
+            var previous = CultureInfo.CurrentCulture;
+
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+
+                var model = new CalendarViewModel();
+
+                model.Apply(new AppSettings { Calendar = new(CalendarMode.Iso) });
+                model.Refresh();
+
+                var window = new MainWindow(model);
+
+                try
+                {
+                    window.Open();
+                    window.ResolveText(input);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    Assert.Equal(input, model.CopyText(WeekReferenceFormat.IsoCode));
+                    Assert.NotEmpty(model.CopyText(WeekReferenceFormat.Short));
+                    Assert.Equal(model.SelectedDate?.ToString("d", WeekInput.EntryCulture), window.DateInput.Text);
+                }
+                finally
+                {
+                    window.Exit();
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
+        });
+
     [Fact]
     public void InvalidPickerInputClearsResultsAndIsoInputOverridesRegionalModeOnlyUntilReselected() =>
         fixture.Run(() =>
@@ -111,15 +151,18 @@ public sealed class WeekInputUiTests(WpfTestFixture fixture)
 
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
             Strings.Current.SetLanguage("en");
+
             var model = new CalendarViewModel();
 
             model.Apply(new AppSettings());
             model.Refresh();
+
             var window = new MainWindow(model);
 
             try
             {
                 window.Open();
+
                 void Layout() => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
                 Layout();
@@ -142,7 +185,16 @@ public sealed class WeekInputUiTests(WpfTestFixture fixture)
                 Assert.Equal("2026-12-28", model.CopyText(WeekReferenceFormat.First));
                 Assert.Equal("2027-01-03", model.CopyText(WeekReferenceFormat.Last));
                 Assert.Contains("ISO", model.ConventionText, StringComparison.Ordinal);
+                Assert.Equal(DayOfWeek.Monday, window.DateInput.FirstDayOfWeek);
+                model.SetEditing(true);
+                Assert.False(model.CanCopyWeek);
+                window.ResolveText(window.DateInput.Text);
+                Assert.True(model.CanCopyWeek);
+                Assert.Contains("ISO", model.ConventionText, StringComparison.Ordinal);
+                Assert.Equal("W53 · 12/28/2026–1/3/2027", model.CopyText(WeekReferenceFormat.Short));
                 model.Today();
+                Layout();
+                Assert.Equal(DayOfWeek.Sunday, window.DateInput.FirstDayOfWeek);
                 Assert.Contains("Sunday", model.ConventionText, StringComparison.Ordinal);
             }
             finally

@@ -171,19 +171,56 @@ function Register-Installation([string]$installVariant)
 
     New-ItemProperty -Path $registryPath -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
 
+    Sync-StartMenuShortcut
+}
+
+function Sync-StartMenuShortcut([switch]$Remove)
+{
+    if ($TestRoot)
+    {
+        return
+    }
+
     $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Voltura WeekNumber.lnk'
+    $expected = Join-Path $target 'VolturaWeekNumber.exe'
+    $exists = Test-Path -LiteralPath $startMenu -PathType Leaf
+
+    if ($Remove -and -not $exists)
+    {
+        return
+    }
+
     $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $null
 
     try
     {
         $shortcut = $shell.CreateShortcut($startMenu)
-        $shortcut.TargetPath = Join-Path $target 'VolturaWeekNumber.exe'
+
+        if ($exists -and (-not $shortcut.TargetPath -or [IO.Path]::GetFullPath($shortcut.TargetPath) -ne $expected))
+        {
+            return
+        }
+
+        if ($Remove)
+        {
+            Remove-Item -LiteralPath $startMenu -Force
+
+            return
+        }
+
+        $shortcut.TargetPath = $expected
         $shortcut.WorkingDirectory = $target
 
         $shortcut.Save()
     }
     finally
     {
+        if ($shortcut)
+        {
+            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut)
+        }
+
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
     }
 }
@@ -247,6 +284,8 @@ function Restore-Transaction
             Remove-Owned $tx.Stage
         }
 
+        Sync-StartMenuShortcut -Remove
+
         if (-not $TestRoot -and (Test-Path $registryPath))
         {
             Remove-Item -LiteralPath $registryPath -Recurse -Force
@@ -273,9 +312,7 @@ function Complete-Removal([string]$removalPath)
             Remove-Item -LiteralPath $registryPath -Recurse -Force
         }
 
-        $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Voltura WeekNumber.lnk'
-
-        Remove-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue
+        Sync-StartMenuShortcut -Remove
 
         $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
         $expectedCommand = '"' + (Join-Path $target 'VolturaWeekNumber.exe') + '" --autostart'

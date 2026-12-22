@@ -7,6 +7,15 @@ namespace VolturaWeekNumber.Features.Calendar;
 // user's convention and may identify two different weeks in a Gregorian year.
 internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? AmbiguousYear = null, int? AmbiguousWeek = null)
 {
+    // WPF's picker represents Gregorian dates across years 1–9999, even in
+    // regions whose default calendar only supports a small part of that span.
+    internal static CultureInfo EntryCulture => EntryCultureFor(CultureInfo.CurrentCulture);
+
+    private static CultureInfo EntryCultureFor(CultureInfo region) =>
+        region.DateTimeFormat.Calendar is GregorianCalendar
+            ? region
+            : CultureInfo.GetCultureInfo("en-CA");
+
     [GeneratedRegex(@"^(?:(?<iso>[0-9]{4})-W(?<week>[0-9]{1,2})|(?:W|v\.?)\s*(?<week>[0-9]{1,2})(?:\s+(?<year>[0-9]{4}))?)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WeekPattern();
@@ -28,6 +37,7 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
             }
 
             var day = today.DayNumber + offset * 7L;
+
             return day >= 0 && day <= DateOnly.MaxValue.DayNumber
                 ? new(DateOnly.FromDayNumber((int)day), false)
                 : null;
@@ -42,12 +52,15 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
 
         if (!match.Success)
         {
-            return DateOnly.TryParse(text, region, DateTimeStyles.AllowWhiteSpaces, out date)
-                ? new(date, false) : null;
+            return DateOnly.TryParse(text, EntryCultureFor(region), DateTimeStyles.AllowWhiteSpaces, out date)
+                ? new(date, false)
+                : null;
         }
 
         var iso = match.Groups["iso"].Success;
-        var digits = match.Groups[iso ? "iso" : "year"].Value;
+        var digits = match.Groups[iso
+            ? "iso"
+            : "year"].Value;
         var week = int.Parse(match.Groups["week"].Value, CultureInfo.InvariantCulture);
         var year = digits.Length == 0
             ? WeekCalculator.Calculate(today, options, region).IsoYear ?? today.Year
@@ -58,7 +71,9 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
             return null;
         }
 
-        var effective = iso ? new CalendarOptions(CalendarMode.Iso) : options;
+        var effective = iso
+            ? new CalendarOptions(CalendarMode.Iso)
+            : options;
         var ranges = WeekCalculator.FindRanges(year, week, effective, region);
 
         if (ranges.Count == 0)

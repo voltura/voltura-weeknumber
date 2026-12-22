@@ -11,7 +11,9 @@ $ProgressPreference = 'SilentlyContinue'
 # NSIS extracts a native plug-in called System.dll. Keep it out of the
 # Windows PowerShell compiler's search path for the framework assembly.
 [Environment]::CurrentDirectory = $PSHOME
+
 Set-Location -LiteralPath $PSHOME
+
 $runtimeExe = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
 
 function Test-DesktopRuntime
@@ -46,6 +48,7 @@ public static extern System.IntPtr SendNumber(System.IntPtr window, uint message
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 public static extern bool ShowWindowAsync(System.IntPtr window, int command);
 '@
+
         $script:ControlsReady = $true
     }
     catch
@@ -67,6 +70,7 @@ function Show-RuntimeStage([string]$Text, [int]$Percent = -1)
     if ($sent -eq [IntPtr]::Zero)
     {
         $script:ControlsReady = $false
+
         return
     }
 
@@ -87,6 +91,7 @@ function Show-RuntimeStage([string]$Text, [int]$Percent = -1)
         }
 
         # PBM_GETRANGE and PBM_SETPOS use the wizard's existing range.
+
         $null = [Voltura.SetupProgress]::SendNumber($bar, 0x407, [IntPtr]::Zero, [IntPtr]::Zero, 2, 250, [ref]$result)
         $position = [int]($result.ToInt64() * $Percent / 100)
         $null = [Voltura.SetupProgress]::SendNumber($bar, 0x402, [IntPtr]$position, [IntPtr]::Zero, 2, 250, [ref]$result)
@@ -194,6 +199,7 @@ try
     }
 
     Show-RuntimeStage $InstallText
+
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $process = Start-Process `
         -FilePath $download `
@@ -201,6 +207,7 @@ try
         -Verb RunAs `
         -PassThru `
         -WindowStyle Hidden
+
     try
     {
         while (-not $process.WaitForExit(1000))
@@ -209,6 +216,7 @@ try
         }
 
         $result = $process.ExitCode
+
         Write-Output ("Runtime installation: {0:N1}s. Exit: {1}" -f $watch.Elapsed.TotalSeconds, $result)
     }
     finally
@@ -240,7 +248,7 @@ catch
 }
 finally
 {
-    if ($script:ControlsReady -and $ProgressHandle)
+    if ($ProgressHandle -and $script:BarVisible -eq $false)
     {
         $null = [Voltura.SetupProgress]::ShowWindowAsync([IntPtr]$ProgressHandle, 5)
     }

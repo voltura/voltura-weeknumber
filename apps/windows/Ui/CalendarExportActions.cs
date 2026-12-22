@@ -99,11 +99,14 @@ public static class CalendarExportActions
         // A regional row can have two labels. ISO conversion uses its first day,
         // just like the reverse lookup. A clicked day always uses that exact date.
         var text = WeekReferenceFormatter.Format(
-            format is WeekReferenceFormat.Iso or WeekReferenceFormat.IsoCode ? references.Take(1) : references,
+            format is WeekReferenceFormat.Iso or WeekReferenceFormat.IsoCode
+                ? references.Take(1)
+                : references,
             format, strings.Culture, strings["WeekNumberFormat"]);
 
         return format is WeekReferenceFormat.Number or WeekReferenceFormat.Label or WeekReferenceFormat.LabelYear
-            ? text.Replace(Environment.NewLine, " / ", StringComparison.Ordinal) : text;
+            ? text.Replace(Environment.NewLine, " / ", StringComparison.Ordinal)
+            : text;
     }
 
     private static void Copy(Window owner, string text)

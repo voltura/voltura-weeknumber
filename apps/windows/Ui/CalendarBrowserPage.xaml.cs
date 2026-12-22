@@ -34,13 +34,27 @@ public partial class CalendarBrowserPage : System.Windows.Controls.UserControl
 
     private void PageSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        MonthColumns = ActualWidth >= 710 ? 3 : ActualWidth >= 466 ? 2 : 1;
+        MonthColumns = ActualWidth >= 710
+            ? 3
+            : ActualWidth >= 466
+                ? 2
+                : 1;
         // Put the period on its own row before a month name can break mid-word.
+
         var narrow = ActualWidth < 690;
-        Grid.SetRow(PeriodTitle, narrow ? 0 : 1);
-        Grid.SetColumn(PeriodTitle, narrow ? 0 : 1);
-        Grid.SetColumnSpan(PeriodTitle, narrow ? 9 : 1);
-        PeriodTitle.Margin = narrow ? new Thickness(0, 0, 0, 6) : new Thickness(12, 0, 12, 0);
+
+        Grid.SetRow(PeriodTitle, narrow
+            ? 0
+            : 1);
+        Grid.SetColumn(PeriodTitle, narrow
+            ? 0
+            : 1);
+        Grid.SetColumnSpan(PeriodTitle, narrow
+            ? 9
+            : 1);
+        PeriodTitle.Margin = narrow
+            ? new Thickness(0, 0, 0, 6)
+            : new Thickness(12, 0, 12, 0);
     }
 
     private void OpenMonthClick(object sender, RoutedEventArgs args)
@@ -75,10 +89,15 @@ public partial class CalendarBrowserPage : System.Windows.Controls.UserControl
         RevealCurrentMonth();
     }
 
-    private void RevealCurrentMonth()
+    internal void RevealCurrentMonth()
     {
         _ = Dispatcher.InvokeAsync(() =>
         {
+            if (!IsVisible || DataContext is not CalendarBrowserViewModel)
+            {
+                return;
+            }
+
             if (Model.IsYear && Model.HasPeriod)
             {
                 YearMonths.UpdateLayout();
@@ -95,7 +114,7 @@ public partial class CalendarBrowserPage : System.Windows.Controls.UserControl
             {
                 CalendarScroll.ScrollToTop();
             }
-        }, DispatcherPriority.Loaded);
+        }, DispatcherPriority.ContextIdle);
     }
 
     private void FocusNavigation()

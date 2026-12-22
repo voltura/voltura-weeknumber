@@ -189,6 +189,72 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
     }
 
     [Fact]
+    public async Task FailedPreferenceWriteRestoresToggleAndPreservesOtherDraftChanges()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        AppRuntime? runtime = null;
+        var token = TestContext.Current.CancellationToken;
+
+        try
+        {
+            Task start = Task.CompletedTask;
+
+            fixture.Run(() =>
+            {
+                runtime = new AppRuntime(new(root, false, true));
+                start = runtime.StartAsync(true);
+            });
+            await start;
+            Directory.CreateDirectory(Path.Combine(root, "settings.json"));
+            fixture.Run(() =>
+            {
+                runtime!.Window.Open(MainPage.About, false);
+                runtime.Window.UpdateState(new(UpdateStatus.Idle), true);
+                runtime.Model.Editor.Theme = "dark";
+
+                var checkbox = (CheckBox)runtime.Window.FindName("AutomaticUpdateCheck");
+
+                Assert.True(checkbox.IsChecked);
+                ((IToggleProvider)new ToggleButtonAutomationPeer(checkbox)).Toggle();
+            });
+
+            var actions = Field<SemaphoreSlim>(runtime!, "_actions");
+
+            Assert.True(await actions.WaitAsync(TimeSpan.FromSeconds(10), token));
+            actions.Release();
+            FlushUi();
+            fixture.Run(() =>
+            {
+                var checkbox = (CheckBox)runtime!.Window.FindName("AutomaticUpdateCheck");
+
+                Assert.True(checkbox.IsChecked);
+                Assert.True(runtime.Model.Editor.AutomaticUpdates);
+                Assert.True(runtime.Model.Editor.HasChanges);
+                Assert.Equal("dark", runtime.Model.Editor.Theme);
+                Assert.NotEmpty(runtime.Model.Status);
+            });
+        }
+        finally
+        {
+            Task cleanup = Task.CompletedTask;
+
+            fixture.Run(() =>
+            {
+                if (runtime is not null)
+                {
+                    cleanup = runtime.DisposeAsync().AsTask();
+                }
+            });
+            await cleanup;
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task AboutEntryDownloadsVerifiedUpdateAndReentryChecksAgain()
     {
         var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));

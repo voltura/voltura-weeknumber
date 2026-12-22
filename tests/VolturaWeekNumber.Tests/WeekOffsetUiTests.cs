@@ -13,13 +13,13 @@ namespace VolturaWeekNumber.Tests;
 [Collection("WPF")]
 public sealed class WeekOffsetUiTests(WpfTestFixture fixture)
 {
-    private static readonly string[] InvalidOffsets = ["", "-", "+12", "12a", "2147483648"];
+    private static readonly string[] InvalidOffsets = ["", "-", "+", "12a", "2147483648"];
     private static readonly (string Text, bool Valid)[] InputCases =
     [
         ("12", true),
         ("-12", true),
         ("-", true),
-        ("+12", false),
+        ("+12", true),
         ("12a", false),
         ("12 3", false),
         ("１２", false),

@@ -18,7 +18,9 @@ public partial class TrayCalendarWindow : Window
     internal void CopyWeek(string text)
     {
         _copyFeedback?.Cancel();
-        CopyStatus.Text = Strings.Current[ClipboardWriter.TryWrite(text) ? "Copied" : "CopyFailed"];
+        CopyStatus.Text = Strings.Current[ClipboardWriter.TryWrite(text)
+            ? "Copied"
+            : "CopyFailed"];
         CopyStatus.Visibility = Visibility.Visible;
         _ = ClearCopyStatusAsync();
     }
@@ -28,6 +30,7 @@ public partial class TrayCalendarWindow : Window
         using var feedback = new CancellationTokenSource();
 
         _copyFeedback = feedback;
+
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(2), feedback.Token);

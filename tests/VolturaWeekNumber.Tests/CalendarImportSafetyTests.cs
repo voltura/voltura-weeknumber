@@ -20,7 +20,7 @@ public sealed class CalendarImportSafetyTests
             + ";BYSECOND=" + string.Join(',', Enumerable.Range(0, 60)) + ";BYSETPOS=-1";
         var source = CalendarImport.Parse(CalendarImportTests.Calendar(
             "BEGIN:VEVENT\nUID:expanded\nDTSTART:20260101T000000Z\n" + rule + "\nEND:VEVENT"), "expanded.ics");
-        var error = Assert.Throws<InvalidDataException>(() => CalendarImport.Query([source],
+        var error = Assert.Throws<InvalidDataException>(() => CalendarImport.Query(source,
             new(2026, 9, 1), new(2026, 9, 30), TimeZoneInfo.Utc, CancellationToken.None));
 
         Assert.Equal("CalendarImportLimit", error.Message);
@@ -33,7 +33,7 @@ public sealed class CalendarImportSafetyTests
     {
         var old = "BEGIN:VEVENT\nUID:old\nDTSTART:20000101T000000Z\nRRULE:" + rule + "\nEND:VEVENT";
         var source = CalendarImport.Parse(CalendarImportTests.Calendar(old + "\n" + CalendarImportTests.Meeting), "old.ics");
-        var items = CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None);
+        var items = CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None);
 
         Assert.Equal("Planning", Assert.Single(items).Title);
     }
@@ -44,7 +44,7 @@ public sealed class CalendarImportSafetyTests
         var meetings = string.Join('\n', Enumerable.Range(1, 33).Select(index =>
             $"BEGIN:VEVENT\nUID:week{index}\nDTSTART:20210104T090000\nDTEND:20210104T100000\nRRULE:FREQ=WEEKLY\nEND:VEVENT"));
         var source = CalendarImport.Parse(CalendarImportTests.Calendar(meetings), "weeks.ics");
-        var items = CalendarImport.Query([source], new(2026, 12, 21), new(2026, 12, 21), TimeZoneInfo.Utc, CancellationToken.None);
+        var items = CalendarImport.Query(source, new(2026, 12, 21), new(2026, 12, 21), TimeZoneInfo.Utc, CancellationToken.None);
 
         Assert.Equal(33, items.Count);
         Assert.All(items, item => Assert.Equal(TimeSpan.FromHours(1), item.End - item.Start));
@@ -73,6 +73,7 @@ public sealed class CalendarImportSafetyTests
             var old = CalendarImport.Parse(bad, "old.ics");
 
             await File.WriteAllTextAsync(Path.Combine(root, "Calendars", old.Id + ".json"), JsonSerializer.Serialize(old), ct);
+
             await using var reopened = new ImportedCalendarStore(root);
             var partial = await reopened.QueryAsync(day, day, ct);
 
@@ -88,6 +89,76 @@ public sealed class CalendarImportSafetyTests
         finally
         {
             Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task AggregateOverflowDoesNotReplaceSavedDataEvenAfterRestart()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        var ct = TestContext.Current.CancellationToken;
+        var day = DateOnly.FromDateTime(DateTime.Today);
+        var minutes = string.Join(",", Enumerable.Range(0, 50));
+        var events = CalendarImportTests.Calendar(FormattableString.Invariant(
+            $"BEGIN:VEVENT\nUID:many\nDTSTART:{day:yyyyMMdd}T000000\nRRULE:FREQ=HOURLY;COUNT=5100;BYMINUTE={minutes}\nSUMMARY:Large\nEND:VEVENT"));
+        var original = CalendarImportTests.Calendar(FormattableString.Invariant(
+            $"BEGIN:VEVENT\nUID:one\nDTSTART:{day:yyyyMMdd}T090000\nSUMMARY:Keep\nEND:VEVENT"));
+
+        try
+        {
+            await using (var store = new ImportedCalendarStore(root))
+            {
+                var current = await store.ImportContentAsync(original, "original.ics");
+
+                await store.ImportContentAsync(events, "large.ics");
+
+                var rejected = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                    store.ImportContentAsync(events.Replace("UID:many", "UID:new", StringComparison.Ordinal), "new.ics", current.Id));
+
+                Assert.Equal("CalendarImportLimit", rejected.Message);
+            }
+
+            await using var reopened = new ImportedCalendarStore(root);
+            var results = await reopened.QueryAsync(day, day.AddDays(5), ct);
+
+            Assert.Empty(results.Failures);
+            Assert.Equal(5101, results.Events.Count);
+            Assert.Contains(results.Events, item => item.Title == "Keep");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task HiddenTrayDoesNotRejectAnImportForItsPreviousDistantPeriod()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        var day = DateOnly.FromDateTime(DateTime.Today);
+        var content = CalendarImportTests.Calendar(FormattableString.Invariant(
+            $"BEGIN:VEVENT\nUID:hour\nDTSTART:{day:yyyyMMdd}T000000\nRRULE:FREQ=HOURLY\nEND:VEVENT"));
+
+        try
+        {
+            await using var store = new ImportedCalendarStore(root);
+            var future = day.AddYears(25);
+
+            store.SetVisibleRange(new(future, future.AddDays(41)));
+            await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportContentAsync(content, "hourly.ics"));
+            store.SetVisibleRange(null);
+            await store.ImportContentAsync(content, "hourly.ics");
+            Assert.Single(store.Sources);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 

@@ -116,6 +116,7 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
 
                 Idle(window);
                 Assert.Equal(10, arrow.ContextMenu.Items.Count);
+
                 foreach (var item in arrow.ContextMenu.Items.Cast<MenuItem>())
                 {
                     item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -123,7 +124,7 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
                     var expected = (string)item.Tag switch
                     {
                         "Iso" => "2026-W37 · 2026-09-07/2026-09-13",
-                        "Short" => "W37 · 07/09/2026–13/09/2026",
+                        "Short" => $"W37 · {new DateOnly(2026, 9, 7).ToString("d", WeekInput.EntryCulture)}–{new DateOnly(2026, 9, 13).ToString("d", WeekInput.EntryCulture)}",
                         "Number" => "37",
                         "Label" => "Week 37",
                         "LabelYear" => "Week 37 2026",

@@ -164,6 +164,7 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
         }
 
         Changed?.Invoke();
+
         return source;
     }
 

@@ -56,6 +56,7 @@ internal sealed partial class ImportedCalendarStore
                 // In the rare case of future-dated imports, ensure we did not
                 // displace any previously working source.
                 var before = Collect(Sources, period, TimeZoneInfo.Local, ShutdownToken);
+
                 if (result.Failures.Any(failure => !before.Failures.Any(previous => previous.SourceId == failure.SourceId)))
                 {
                     throw new InvalidDataException("CalendarImportLimit");
@@ -81,7 +82,6 @@ internal sealed partial class ImportedCalendarStore
             var snapshot = _snapshot;
             var zone = TimeZoneInfo.Local;
             var culture = CultureInfo.CurrentCulture.Name;
-
             var recent = snapshot.Recent;
 
             if (!ReferenceEquals(zone, snapshot.Zone) || culture != snapshot.Culture)
@@ -100,6 +100,7 @@ internal sealed partial class ImportedCalendarStore
                 recent.RemoveAt(index);
                 recent.Add(cached);
                 snapshot.Failures = cached.Query.Failures;
+
                 return cached.Query;
             }
 
@@ -109,6 +110,7 @@ internal sealed partial class ImportedCalendarStore
 
             snapshot.Failures = result.Failures;
             // Bound retained text as well as range count. Retry partial results when reopened.
+
             if (result.Failures.Count == 0 && result.Events.Count <= 2000 &&
                 result.Events.Sum(item => (long)item.Title.Length + item.Location.Length + item.Description.Length) <= 500000)
             {
@@ -140,7 +142,7 @@ internal sealed partial class ImportedCalendarStore
 
             try
             {
-                var items = CalendarImport.Query([source], period.First, period.Last, zone, token);
+                var items = CalendarImport.Query(source, period.First, period.Last, zone, token);
 
                 if (events.Count + items.Count > CalendarImport.MaximumOccurrences)
                 {
@@ -152,13 +154,9 @@ internal sealed partial class ImportedCalendarStore
             catch (InvalidDataException error)
             {
                 failures.Add(new($"{source.Name} ({source.FileName})", error.Message == "CalendarImportLimit"
-                    ? "CalendarImportLimit" : "CalendarImportInvalid", source.Id));
+                    ? "CalendarImportLimit"
+                    : "CalendarImportInvalid", source.Id));
             }
-        }
-
-        if (sources.Count <= 1)
-        {
-            return new(events, failures);
         }
 
         return new(events.OrderByDescending(item => item.AllDay).ThenBy(item => item.Start)

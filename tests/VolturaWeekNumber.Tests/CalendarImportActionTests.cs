@@ -128,6 +128,7 @@ public sealed class CalendarImportActionTests(WpfTestFixture fixture)
         public bool ShowSuccess(Window owner, string message)
         {
             Success = message;
+
             return false;
         }
     }

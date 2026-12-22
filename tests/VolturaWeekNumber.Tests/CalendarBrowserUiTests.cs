@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -27,11 +28,21 @@ public sealed class CalendarBrowserUiTests(WpfTestFixture fixture)
         {
             window.Open(MainPage.Calendar);
             Idle(window);
-            model.CalendarBrowser.Move(-1);
 
             var page = (CalendarBrowserPage)window.FindName("CalendarPage");
             var scroll = (ScrollViewer)page.FindName("CalendarScroll");
 
+            Assert.True(scroll.VerticalOffset > 0, "Opening the year should reveal September.");
+            Assert.False(scroll.IsAncestorOf(page.TodayButton));
+
+            var target = Descendants<CalendarCell>(page.YearMonths).First();
+            var peer = UIElementAutomationPeer.CreatePeerForElement(target);
+
+            Assert.NotNull(peer);
+            Assert.NotEmpty(peer.GetName());
+            Assert.Equal(AutomationControlType.ListItem, peer.GetAutomationControlType());
+
+            model.CalendarBrowser.Move(-1);
             scroll.ScrollToTop();
             Click((Button)page.FindName("TodayButton"));
             Idle(window);

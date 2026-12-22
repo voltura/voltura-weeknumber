@@ -83,7 +83,7 @@
                 <Button x:Name="PreviousWeekButton" Width="40" Padding="0" Click="PreviousWeekClick" IsEnabled="{Binding CanMovePreviousWeek}" ToolTip="{Binding [PreviousWeek], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [PreviousWeek], Source={x:Static ui:Strings.Current}}">
                   <TextBlock Text="&#xE76B;" Style="{StaticResource ButtonGlyph}"/>
                 </Button>
-                <DatePicker x:Name="DateInput" Grid.Column="2" SelectedDate="{Binding SelectedDate}" SelectedDateFormat="Short" Height="40" AutomationProperties.Name="{Binding [DateOrWeek], Source={x:Static ui:Strings.Current}}" AutomationProperties.HelpText="{Binding InputHint}" ToolTip="{Binding InputHint}"/>
+                <DatePicker x:Name="DateInput" Grid.Column="2" FirstDayOfWeek="{Binding EffectiveFirstDay, Mode=OneWay}" SelectedDate="{Binding SelectedDate}" SelectedDateFormat="Short" Height="40" AutomationProperties.Name="{Binding [DateOrWeek], Source={x:Static ui:Strings.Current}}" AutomationProperties.HelpText="{Binding InputHint}" ToolTip="{Binding InputHint}"/>
                 <Button x:Name="NextWeekButton" Grid.Column="4" Width="40" Padding="0" Click="NextWeekClick" IsEnabled="{Binding CanMoveNextWeek}" ToolTip="{Binding [NextWeek], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [NextWeek], Source={x:Static ui:Strings.Current}}">
                   <TextBlock Text="&#xE76C;" Style="{StaticResource ButtonGlyph}"/>
                 </Button>

@@ -76,7 +76,9 @@ public partial class TrayCalendarWindow
         try
         {
             var view = new WeekRange(days.Min(day => day.Date!.Value), days.Max(day => day.Date!.Value));
+
             _importStore.SetVisibleRange(view);
+
             var projection = await _importStore.QueryAsync(view.Start, view.End, query.Token);
 
             if (query.IsCancellationRequested || !ReferenceEquals(_eventQuery, query) || !IsVisible)
@@ -85,6 +87,7 @@ public partial class TrayCalendarWindow
             }
 
             var occurrences = projection.Events;
+
             _occurrences = occurrences;
 
             foreach (var day in days)
@@ -97,7 +100,9 @@ public partial class TrayCalendarWindow
             EventError.Text = string.Join(Environment.NewLine, failures.Select(item =>
                 $"{item.FileName} · {Strings.Current[item.Error]}"));
             EventError.ToolTip = EventError.Text;
-            EventError.Visibility = failures.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            EventError.Visibility = failures.Length == 0
+                ? Visibility.Collapsed
+                : Visibility.Visible;
 
             if (_eventsWindow is { IsVisible: true, Date: { } date })
             {

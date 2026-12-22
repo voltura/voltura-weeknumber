@@ -10,6 +10,7 @@ internal static class WeekMenu
     internal static void Fill(ContextMenu menu, Func<WeekReferenceFormat, string> preview, Action<WeekReferenceFormat> copy)
     {
         menu.Items.Clear();
+
         var strings = Strings.Current;
 
         void Add(WeekReferenceFormat format, string label)

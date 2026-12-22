@@ -3,9 +3,11 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Threading;
+using WeekInput = VolturaWeekNumber.Features.Calendar.WeekInput;
 using VolturaWeekNumber.Features.Updates;
 using VolturaWeekNumber.Features.Settings;
 using VolturaWeekNumber.Platform;
@@ -80,6 +82,7 @@ public partial class MainWindow : Window
         Activate();
         // Showing the window restores focus and can reselect the previously focused tab.
         _skipAboutCheck = !checkUpdates;
+
         try
         {
             Tabs.SelectedIndex = (int)tab;
@@ -88,6 +91,7 @@ public partial class MainWindow : Window
         {
             _skipAboutCheck = false;
         }
+
         ((CalendarViewModel)DataContext).CalendarBrowser.SetActive(CalendarTab.IsSelected);
         FocusDatePageHeader();
     }
@@ -138,11 +142,19 @@ public partial class MainWindow : Window
     {
         if (parent is DatePicker picker)
         {
-            var region = CultureInfo.CurrentCulture;
+            var region = WeekInput.EntryCulture;
+
             picker.DateValidationError -= InvalidDate;
             picker.DateValidationError += InvalidDate;
-            picker.Language = XmlLanguage.GetLanguage(region.IetfLanguageTag.Length == 0 ? "en-US" : region.IetfLanguageTag);
-            picker.FirstDayOfWeek = region.DateTimeFormat.FirstDayOfWeek;
+            picker.Language = XmlLanguage.GetLanguage(region.IetfLanguageTag.Length == 0
+                ? "en-US"
+                : region.IetfLanguageTag);
+
+            if (!BindingOperations.IsDataBound(picker, DatePicker.FirstDayOfWeekProperty))
+            {
+                picker.FirstDayOfWeek = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+            }
+
             if (!picker.IsKeyboardFocusWithin)
             {
                 picker.SetCurrentValue(DatePicker.TextProperty,
@@ -251,13 +263,13 @@ public partial class MainWindow : Window
             .Text.Remove(input.SelectionStart, input.SelectionLength)
             .Insert(input.SelectionStart, text);
 
-        if (candidate.Length == 0 || candidate == "-")
+        if (candidate.Length == 0 || candidate is "-" or "+")
         {
             return true;
         }
 
         return candidate.Length <= 7
-            && (candidate[0] == '-'
+            && (candidate[0] is '-' or '+'
                 ? candidate.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0
                 : candidate.AsSpan().IndexOfAnyExceptInRange('0', '9') < 0);
     }

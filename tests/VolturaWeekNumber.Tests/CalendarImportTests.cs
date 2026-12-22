@@ -14,11 +14,11 @@ public sealed class CalendarImportTests
     public void EventCrossingAutumnClockChangeKeepsItsUtcEndpoints()
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:fold\nDTSTART:20261025T005000Z\nDTEND:20261025T011000Z\nSUMMARY:Clock change\nEND:VEVENT"), "fold.ics");
-        var utc = Assert.Single(CalendarImport.Query([source], new(2026, 10, 25), new(2026, 10, 25), TimeZoneInfo.Utc, CancellationToken.None));
+        var utc = Assert.Single(CalendarImport.Query(source, new(2026, 10, 25), new(2026, 10, 25), TimeZoneInfo.Utc, CancellationToken.None));
 
         Assert.Equal(TimeSpan.FromMinutes(20), utc.End - utc.Start);
 
-        var local = Assert.Single(CalendarImport.Query([source], new(2026, 10, 25), new(2026, 10, 25), TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm"), CancellationToken.None));
+        var local = Assert.Single(CalendarImport.Query(source, new(2026, 10, 25), new(2026, 10, 25), TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm"), CancellationToken.None));
 
         Assert.Equal(new DateTime(2026, 10, 25, 2, 50, 0), local.Start);
         Assert.Equal(new DateTime(2026, 10, 25, 2, 10, 0), local.End);
@@ -32,7 +32,7 @@ public sealed class CalendarImportTests
     public async Task ExcessiveHistoricalTraversalFailsBeforeEnumeration(string rule)
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:old\nDTSTART:20000101T000000Z\n" + rule + "\nSUMMARY:Old\nEND:VEVENT"), "old.ics");
-        var query = Task.Run(() => CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        var query = Task.Run(() => CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
         var error = await Assert.ThrowsAsync<InvalidDataException>(() => query.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         Assert.Equal("CalendarImportLimit", error.Message);
@@ -43,7 +43,7 @@ public sealed class CalendarImportTests
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:weekly\nDTSTART:20000103T090000Z\nRRULE:FREQ=WEEKLY\nEND:VEVENT"), "weekly.ics");
 
-        Assert.Single(CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
+        Assert.Single(CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public sealed class CalendarImportTests
         using var cancellation = new CancellationTokenSource();
 
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, cancellation.Token));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class CalendarImportTests
     public void UtcMidnightAndZeroDurationHaveCorrectDateMembership()
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:night\nDTSTART:20260914T220000Z\nDTEND:20260915T000000Z\nSUMMARY:Night\nEND:VEVENT\nBEGIN:VEVENT\nUID:instant\nDTSTART:20260915T000000Z\nSUMMARY:Instant\nEND:VEVENT"), "night.ics");
-        var items = CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 15), TimeZoneInfo.Utc, CancellationToken.None);
+        var items = CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 15), TimeZoneInfo.Utc, CancellationToken.None);
 
         Assert.False(items.Single(item => item.Title == "Night").Includes(new(2026, 9, 15)));
         Assert.True(items.Single(item => item.Title == "Instant").Includes(new(2026, 9, 15)));
@@ -85,14 +85,14 @@ public sealed class CalendarImportTests
     public void OutlookZoneUnicodeFoldingAndLongAdditionalPeriodAreSupported()
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:outlook\nDTSTART;TZID=W. Europe Standard Time:20260914T090000\nSUMMARY:Möte\\, 東京\n  planering\nEND:VEVENT"), "outlook.ics");
-        var item = Assert.Single(CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
+        var item = Assert.Single(CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
 
         Assert.Equal(7, item.Start.Hour);
         Assert.Contains("Möte, 東京 planering", item.Title, StringComparison.Ordinal);
 
         var period = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:period\nDTSTART:20260101T090000Z\nDURATION:PT1H\nRDATE;VALUE=PERIOD:20260901T090000Z/20260920T090000Z\nEND:VEVENT"), "period.ics");
 
-        Assert.Single(CalendarImport.Query([period], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
+        Assert.Single(CalendarImport.Query(period, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
     }
     internal static string Calendar(string events) => "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tests//EN\r\nX-WR-CALNAME:Team\r\n" + events.Replace("\n", "\r\n", StringComparison.Ordinal) + "\r\nEND:VCALENDAR\r\n";
     internal const string Meeting = "BEGIN:VEVENT\nUID:meeting\nDTSTART:20260914T090000\nDTEND:20260914T100000\nSUMMARY:Planning\nDESCRIPTION:First line\\nSecond line\nLOCATION:Office\nEND:VEVENT";
@@ -101,7 +101,7 @@ public sealed class CalendarImportTests
     public void FloatingTimesAndEscapedDescriptionsArePreserved()
     {
         var source = CalendarImport.Parse(Calendar(Meeting), "team.ics");
-        var item = Assert.Single(CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
+        var item = Assert.Single(CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
 
         Assert.Equal("Team", source.Name);
         Assert.Equal(9, item.Start.Hour);
@@ -114,7 +114,7 @@ public sealed class CalendarImportTests
     public void AllDaySpanHasExclusiveEndAndOverlapsQuery()
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:trip\nDTSTART;VALUE=DATE:20260820\nDTEND;VALUE=DATE:20260916\nSUMMARY:Trip\nEND:VEVENT"), "trip.ics");
-        var item = Assert.Single(CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 16), TimeZoneInfo.Utc, CancellationToken.None));
+        var item = Assert.Single(CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 16), TimeZoneInfo.Utc, CancellationToken.None));
 
         Assert.True(item.AllDay);
         Assert.True(item.Includes(new(2026, 9, 15)));
@@ -128,7 +128,7 @@ public sealed class CalendarImportTests
             + "\nBEGIN:VEVENT\nUID:meeting\nRECURRENCE-ID:20260916T090000\nDTSTART:20260916T110000\nDTEND:20260916T120000\nSUMMARY:Moved\nEND:VEVENT"
             + "\nBEGIN:VEVENT\nUID:meeting\nRECURRENCE-ID:20260917T090000\nDTSTART:20260917T090000\nSTATUS:CANCELLED\nEND:VEVENT");
         var source = CalendarImport.Parse(content, "team.ics");
-        var items = CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 18), TimeZoneInfo.Utc, CancellationToken.None);
+        var items = CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 18), TimeZoneInfo.Utc, CancellationToken.None);
 
         Assert.Equal(3, items.Count);
         Assert.Contains(items, item => item.Title == "Moved" && item.Start.Hour == 11);
@@ -139,7 +139,7 @@ public sealed class CalendarImportTests
     public void ZonedRecurrenceRetainsWallTimeAcrossDst()
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:dst\nDTSTART;TZID=Europe/Stockholm:20261024T090000\nDTEND;TZID=Europe/Stockholm:20261024T100000\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Daily\nEND:VEVENT"), "dst.ics");
-        var items = CalendarImport.Query([source], new(2026, 10, 24), new(2026, 10, 26), TimeZoneInfo.Utc, CancellationToken.None);
+        var items = CalendarImport.Query(source, new(2026, 10, 24), new(2026, 10, 26), TimeZoneInfo.Utc, CancellationToken.None);
 
         Assert.Equal(DstHours, items.Select(item => item.Start.Hour));
     }
@@ -149,8 +149,8 @@ public sealed class CalendarImportTests
     {
         var source = CalendarImport.Parse(Calendar("BEGIN:VEVENT\nUID:duration\nDTSTART:20260912T090000Z\nDURATION:P3D\nRDATE:20260920T090000Z\nEND:VEVENT"), "duration.ics");
 
-        Assert.Single(CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
-        Assert.Single(CalendarImport.Query([source], new(2026, 9, 20), new(2026, 9, 20), TimeZoneInfo.Utc, CancellationToken.None));
+        Assert.Single(CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 14), TimeZoneInfo.Utc, CancellationToken.None));
+        Assert.Single(CalendarImport.Query(source, new(2026, 9, 20), new(2026, 9, 20), TimeZoneInfo.Utc, CancellationToken.None));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class CalendarImportTests
 
         var source = CalendarImport.Parse(Calendar(Meeting.Replace("SUMMARY:Planning", "RRULE:FREQ=SECONDLY\nSUMMARY:Planning", StringComparison.Ordinal)), "large.ics");
 
-        Assert.Throws<InvalidDataException>(() => CalendarImport.Query([source], new(2026, 9, 14), new(2026, 9, 15), TimeZoneInfo.Utc, CancellationToken.None));
+        Assert.Throws<InvalidDataException>(() => CalendarImport.Query(source, new(2026, 9, 14), new(2026, 9, 15), TimeZoneInfo.Utc, CancellationToken.None));
     }
 
     [Fact]

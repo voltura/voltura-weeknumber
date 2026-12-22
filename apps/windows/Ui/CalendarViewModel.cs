@@ -20,14 +20,23 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     private bool _explicitIso;
     private bool _editing;
     internal CalendarOptions Options => _settings.Calendar;
+    private CalendarOptions EffectiveOptions => _explicitIso
+        ? new CalendarOptions(CalendarMode.Iso)
+        : Options;
+    public DayOfWeek EffectiveFirstDay => WeekCalculator.FirstWeekday(EffectiveOptions, CultureInfo.CurrentCulture);
     public string RangeText { get; private set; } = "";
     public string InputHint { get; private set; } = "";
     public bool CanCopyWeek => !_editing && _reference is not null;
     public string InputError { get; private set; } = "";
 
-    internal void BeginInput()
+    internal void SetEditing(bool editing)
     {
-        _editing = true;
+        if (_editing == editing)
+        {
+            return;
+        }
+
+        _editing = editing;
         InputError = "";
         Status = "";
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
@@ -38,10 +47,12 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     {
         _editing = false;
         _explicitIso = input?.Iso == true;
-        _date = input is { AmbiguousYear: null } ? input.Date.ToDateTime(TimeOnly.MinValue) : null;
+        _date = input is { AmbiguousYear: null }
+            ? input.Date.ToDateTime(TimeOnly.MinValue)
+            : null;
         _followingToday = false;
         InputError = input is null
-            ? string.Format(Strings.Current.Culture, Strings.Current["InvalidDateOrWeek"], CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern)
+            ? string.Format(Strings.Current.Culture, Strings.Current["InvalidDateOrWeek"], WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern)
             : "";
         WeekOffsetErrorText = "";
         Refresh();
@@ -214,9 +225,11 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
 
         WeekYearText = string.Empty;
         _reference = null;
-        InputHint = $"{CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern}  ·  {today.Year:D4}-W03  ·  +6";
+        InputHint = $"{WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern}  ·  {today.Year:D4}-W03  ·  +6";
         RangeText = "";
-        var options = _explicitIso ? new CalendarOptions(CalendarMode.Iso) : _settings.Calendar;
+
+        var options = EffectiveOptions;
+
         ConventionText = strings.Describe(options);
 
         if (_date is { } date)
@@ -242,6 +255,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
                 {
                     var numbers = CalendarPeriod.Weeks(_reference.Range.Start, _reference.Range.End,
                         options, CultureInfo.CurrentCulture)[0].Numbers;
+
                     if (numbers.Count > 1)
                     {
                         WeekYearText = string.Join(" / ", numbers.Select(number => strings.WeekNumber(number)));
@@ -305,7 +319,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     {
         weeks = 0;
 
-        var digits = text.Length > 0 && text[0] == '-'
+        var digits = text.Length > 0 && text[0] is '-' or '+'
             ? text.AsSpan(1)
             : text.AsSpan();
 
