@@ -1,39 +1,34 @@
 <!doctype html>
-<html lang="{{ site.lang | default: 'en' }}">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101418">
-    <meta name="color-scheme" content="dark">
-    <title>{{ page.title | default: site.title }}</title>
-    <meta name="description" content="{{ page.description | default: site.description }}">
-    <meta property="og:title" content="{{ page.title | default: site.title }}">
-    <meta property="og:description" content="{{ page.description | default: site.description }}">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ site.url }}{{ site.baseurl }}/">
-    <meta property="og:image" content="{{ site.url }}{{ site.baseurl }}/docs/images/voltura-weeknumber.png">
-    <link rel="canonical" href="{{ site.url }}{{ site.baseurl }}/">
-    <link rel="icon" href="{{ '/docs/images/voltura-weeknumber-tray-icon.png' | relative_url }}" type="image/png">
-    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
-  </head>
-  <body>
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="site-header">
-      <a class="brand" href="{{ '/' | relative_url }}" aria-label="Voltura WeekNumber home">
-        <img src="{{ '/docs/images/voltura-weeknumber-tray-icon.png' | relative_url }}" width="32" height="32" alt="">
-        <span>Voltura WeekNumber</span>
-      </a>
-      <nav aria-label="Primary navigation">
-        <a href="#download">Download</a>
-        <a href="https://github.com/voltura/voltura-weeknumber">GitHub</a>
-      </nav>
-    </header>
-    <main id="main-content">
-      {{ content }}
-    </main>
-    <footer class="site-footer">
-      <span>Voltura WeekNumber</span>
-      <span>Free and open source software for Windows. Made by <a href="https://voltura.se/" aria-label="Voltura AB home">Voltura AB</a>.</span>
-    </footer>
-  </body>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voltura WeekNumber · Week numbers beside the Windows clock</title>
+  <meta name="description" content="See the week number beside your Windows clock. Find and copy dates, browse calendars and work offline in 22 languages. Free and open source.">
+  <meta name="theme-color" content="#050e15">
+  <meta name="color-scheme" content="dark light">
+  <meta property="og:title" content="Voltura WeekNumber">
+  <meta property="og:description" content="The week number beside your Windows clock. Try the live ISO calendar, then download the free Windows app.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ site.url }}/">
+  <meta property="og:image" content="{{ site.url }}/docs/images/voltura-weeknumber-social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltura WeekNumber for Windows with the week number and its date range">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="{{ site.url }}/">
+  <link rel="icon" href="/docs/images/voltura-weeknumber-tray-icon.png" type="image/png">
+  <link rel="preload" href="/assets/brand/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      if (localStorage.getItem('weeknumber-theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  {{ content }}
+</body>
 </html>

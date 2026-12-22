@@ -19,7 +19,7 @@ For installer or packaging changes:
 
 Packaging runs build and tests before creating both NSIS installers with warnings treated as errors and a self-contained portable ZIP in `artifacts/publish`. Installer tests exercise the maintenance helper in marked isolated directories and write `artifacts/installer-test-results.json`. They do not replace clean-machine testing of the actual installer and Windows integration.
 
-The test suite checks that the installer's language identifiers and native labels match the application catalog and that all four custom setup messages exist for every language. NSIS supplies 21 wizard translations; `installer/languages/Cantonese.nsh` and `Cantonese.nlf` supply written Cantonese. Keep the `.nlf` file encoded as UTF-8 with a BOM so NSIS reads its characters correctly. `/WX` rejects missing wizard strings during packaging. When changing installer languages, inspect the actual language picker and welcome/license pages in both variants, including Cantonese, Simplified/Traditional Chinese, Japanese, and Korean. Cancel before installation when reviewing on a development machine.
+The test suite checks that the installer's language identifiers and native labels match the application catalog and that all four setup messages and six runtime-stage labels exist for every language. NSIS supplies 21 wizard translations; `installer/languages/Cantonese.nsh` and `Cantonese.nlf` supply written Cantonese. Keep the `.nlf` file encoded as UTF-8 with a BOM so NSIS reads its characters correctly. `/WX` rejects missing wizard strings during packaging. When changing installer languages, inspect the actual language picker and welcome/license pages in both variants, including Cantonese, Simplified/Traditional Chinese, Japanese, and Korean. Cancel before installation when reviewing on a development machine.
 
 ## Release a version
 
@@ -60,7 +60,7 @@ $reviewRoot = Join-Path (Get-Location) 'artifacts/ui-review'
 ./apps/windows/bin/Release/net10.0-windows/VolturaWeekNumber.exe --isolated-test-mode "$reviewRoot/profile" --render-review "$reviewRoot/images"
 ```
 
-The README screenshot is stored in `docs/images/voltura-weeknumber.png`; refresh it from `window-light.png` when the main page changes.
+The README screenshot is stored in `docs/images/en/window-light.png`; refresh it from `window-light.png` when the main page changes.
 
 ## Display and idle diagnostics
 
@@ -102,7 +102,7 @@ Recurrence validation also conservatively bounds the intermediate BY-part expans
 
 Explicit recurrence-period endpoints are indexed once per event during each query, preserving the first matching endpoint without repeated scans. Retained calendar text has a combined 50 MiB UTF-16 limit, checked on import, replacement, and loading saved sources. Replacement excludes the old source from that budget. Saved sources exceeding the budget remain on disk and appear with the existing limit error in the calendar manager.
 
-Automated import coverage includes recurrence exclusions/overrides/cancellations, time-zone and DST conversion, floating times, duration and all-day overlap, duplicate detection, failed replacement/write preservation, and restart persistence. Inputs are limited to 10 MiB and 20,000 event components per file, 100 sources, and 10,000 evaluated occurrences per range. Before enumeration, a conservative limit of 10,000 recurrence intervals per source bounds traversal from the original event start through the query end, including exception rules; old high-frequency schedules can therefore report the limit even when few events fall in the displayed month. Unknown time zones and unsupported recurrence ranges report an error; excessive evaluation never silently returns a partial calendar. Sources are stored atomically beneath the selected profile's `Calendars` directory.
+Automated import coverage includes recurrence exclusions/overrides/cancellations, time-zone and DST conversion, floating times, duration and all-day overlap, duplicate detection, failed replacement/write preservation, and restart persistence. Inputs are limited to 10 MiB and 20,000 event components per file, 100 sources, and 10,000 evaluated occurrences per range. On a fresh projection, the engine can prune expired series with a safe end bound and advance plain weekly schedules by whole intervals. Overrides and complex patterns keep their original history. A conservative limit of 10,000 recurrence intervals per source bounds the remaining traversal, including exception rules. Excessive or unsupported sources produce a named error while healthy sources remain visible. Replacement preflight also checks the aggregate occurrence budget. Sources are stored atomically beneath the selected profile's `Calendars` directory.
 
 Set `VOLTURA_CALENDAR_REVIEW` to an ignored artifact directory when running import UI tests for event-dot and detail captures. Check long titles/descriptions, multiple sources, all-day and midnight events, light/dark/high-contrast appearance, keyboard navigation, and localized labels. On real Explorer, verify unpinned focus transfers between both windows, owned dialogs and menus, outside dismissal, Escape while pinned, dragging, repeated tray clicks, and placement at both screen edges on mixed-DPI monitors. Native input and physical monitor checks remain manual acceptance gates.
 
@@ -111,3 +111,9 @@ Left-click the tray icon to toggle the flyout; outside click dismisses it unless
 Verify second-click dismissal without reopening, rapid clicks, keyboard tray activation, and the overflow tray. Check selectable next-year months and years before/after the decade, all calendar rules, midnight/resume refresh, and placement beside taskbars on mixed-DPI monitors. Confirm the main calendar keeps its independent browsing state. Render-review writes `tray-calendar-{month,year,decade}-{light,dark}.png`; captures and automated tests do not replace real Explorer input and display checks.
 
 Clicking a day selects it with an outline while today keeps its filled highlight. The calendar pin is independent of the main window pin and remains set for the app session, including when the flyout is hidden and reopened. Verify pinned outside-click behavior, explicit dismissal, unpinning, and selection across navigation. Selected/pinned captures are saved as `tray-calendar-selected-{light,dark}.png`.
+
+## Release site and regression checks
+
+The Windows workflow restores locked packages, builds Release and runs the suite on pull requests and pushes to main. Run the release script on the branch that will reach main. The release step writes the exact package names, decimal sizes and SHA-256 digests to _data/downloads.json. Use the same signed files for publication. GitHub Pages renders index.html with the default layout from main.
+
+Verify the public download links, update manifest and both installed variants against the published assets. Check the ISO year boundary, calendar copy fallback, keyboard dismissal, English and Swedish text, light and dark screenshots, small screens and the import and export links. To refresh screenshots, use the isolated UI capture in each language and copy the matching window, calendar-month, tray-calendar-month and date-span PNGs for both themes to docs/images/en and docs/images/sv.

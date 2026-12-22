@@ -196,6 +196,7 @@ function Invoke-WorkflowCase([string]$Name, [hashtable]$Options = @{}, [hashtabl
 
     New-Item -ItemType Directory -Path "$caseRoot/scripts", "$caseRoot/docs/releases" -Force | Out-Null
     Copy-Item -LiteralPath $releaseScript -Destination "$caseRoot/scripts/release.ps1"
+    Copy-Item -LiteralPath "$PSScriptRoot/update-site-release.ps1" -Destination "$caseRoot/scripts"
     [IO.File]::WriteAllText("$caseRoot/version.json", ('{"version":"' + $state.Current + '"}'))
 
     if ($null -ne $state.Notes)
@@ -268,6 +269,12 @@ foreach ($name in @("VolturaWeekNumber-Setup-$version-win-x64.exe", "VolturaWeek
     {
         Assert ($null -eq $caught) "$Name failed: $caught"
         Assert ($state.Calls.Contains('sign-build')) "$Name did not build."
+
+        $downloads = Get-Content -LiteralPath "$caseRoot/_data/downloads.json" -Raw | ConvertFrom-Json
+
+        Assert ($downloads.version -eq $state.Target) 'The promo site must point to the selected release.'
+        Assert ($downloads.full.file -eq "VolturaWeekNumber-Setup-$($state.Target)-win-x64-full.exe") 'The default download must include the runtime.'
+        Assert ($downloads.portable.sha256.Length -eq 64) 'The site needs the packaged ZIP digest.'
 
         if ($Parameters.PrepareOnly)
         {

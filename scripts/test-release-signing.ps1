@@ -148,7 +148,7 @@ try
 
     New-Item -ItemType Directory -Path $scripts, $publicDirectory, $notesDirectory -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $notesDirectory '1.0.0.md'), 'Test release')
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release.ps1'), (Join-Path $PSScriptRoot 'sign-update.ps1') -Destination $scripts
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'release.ps1'), (Join-Path $PSScriptRoot 'sign-update.ps1'), (Join-Path $PSScriptRoot 'update-site-release.ps1') -Destination $scripts
     [IO.File]::WriteAllText((Join-Path $testRoot 'version.json'), '{"version":"1.0.0"}')
 
     $publicPath = Join-Path $publicDirectory 'update-signing-public.pem'

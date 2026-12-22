@@ -5,6 +5,7 @@ baseurl: ""
 lang: en
 repository: voltura/voltura-weeknumber
 exclude:
+  - README.md
   - artifacts
   - TestResults
   - apps

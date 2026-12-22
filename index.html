@@ -1,0 +1,213 @@
+---
+layout: default
+---
+<a class="skip" href="#main-content" data-sv="Till innehållet">Skip to content</a>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.6" ry="10"/><path d="M2 12h20"/></symbol>
+  <symbol id="day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+  <symbol id="night" viewBox="0 0 24 24"><path d="M20.5 14.5A9.2 9.2 0 0 1 9.5 3.4a9.2 9.2 0 1 0 11 11.1Z"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
+  <symbol id="privacy" viewBox="0 0 24 24"><path d="m12 2 9 4v5c0 5-5 9-9 11-4-2-9-6-9-11V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></symbol>
+</svg>
+<header id="top">
+  <div class="wrap head">
+    <a class="brand" href="#top"><img src="/assets/brand/logo.png" alt="Voltura"></a>
+    <nav aria-label="Main" data-label-sv="Huvudmeny">
+      <a href="#features" data-sv="Funktioner">Features</a>
+      <a href="#download" data-sv="Ladda ned">Download</a>
+      <a href="#help" data-sv="Hjälp">Help</a>
+      <a href="https://github.com/voltura/voltura-weeknumber">GitHub <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </nav>
+    <div class="tools enhanced">
+      <button id="language" type="button" lang="sv"><svg aria-hidden="true"><use href="#globe"/></svg><span>Svenska</span></button>
+      <button id="theme" type="button" aria-label="Use light theme"><svg aria-hidden="true"><use href="#day"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main-content">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="atmosphere" aria-hidden="true"><div class="swell"></div><div class="crest"></div><div class="dots"></div><i></i><i></i></div>
+    <div class="wrap intro">
+      <div class="pitch">
+        <h1 id="hero-title">WeekNumber<span>.</span></h1>
+        <h2 data-sv="Veckonumret vid klockan.">Your week, beside the clock.</h2>
+        <p data-sv="Se veckonumret direkt i aktivitetsfältet i Windows. Öppna kalendern med ett klick och kopiera veckans datum till ett mejl eller en chatt.">See the week number in your Windows taskbar. Click once for the calendar, then copy a week’s dates into an email or chat.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/voltura/voltura-weeknumber/releases/download/v{{ site.data.downloads.version }}/{{ site.data.downloads.full.file }}"><span data-sv="Ladda ned för Windows">Download for Windows</span><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+          <a class="button secondary" href="#download" data-sv="Fler alternativ">Other downloads</a>
+        </div>
+        <p class="meta"><span class="status"></span>v{{ site.data.downloads.version }} <span>·</span> Windows x64 <span>·</span> {{ site.data.downloads.full.mb }} MB <span>·</span> <span data-sv="Offlineinstallation">Offline installer</span></p>
+      </div>
+      <div class="demo">
+        <div class="calendar enhanced" role="group" aria-label="Interactive ISO week calendar" data-label-sv="Interaktiv kalender med ISO-veckor">
+          <div class="month-nav">
+            <h3 id="month" aria-live="polite"></h3>
+            <button type="button" id="prev" aria-label="Previous month" data-label-sv="Föregående månad"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button type="button" id="today" data-sv="Idag">Today</button>
+            <button type="button" id="next" aria-label="Next month" data-label-sv="Nästa månad"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+          </div>
+          <div id="days" class="row" aria-hidden="true"></div>
+          <div id="weeks"></div>
+          <button type="button" class="reference" id="copy-week">
+            <span class="tray-number" aria-hidden="true"></span>
+            <span class="ref-text"><b id="ref"></b><span id="range"></span></span>
+            <span id="copy-label" aria-live="polite" data-sv="Kopiera">Copy</span>
+            <svg aria-hidden="true"><use href="#copy"/></svg>
+          </button>
+          <output id="feedback" aria-live="polite"></output>
+        </div>
+        <p class="demo-hint enhanced" data-sv="Prova själv. Välj en ISO-vecka och kopiera den.">Try it here. Pick an ISO week and copy it.</p>
+        <noscript><img src="/docs/images/en/tray-calendar-month-dark.png" alt="Week numbers beside every row of the Windows tray calendar" width="440" height="456"></noscript>
+      </div>
+    </div>
+    <div class="strip">
+      <ul class="wrap">
+        <li><svg aria-hidden="true"><use href="#monitor"/></svg><span data-sv="Fungerar offline">Works offline</span></li>
+        <li><svg aria-hidden="true"><use href="#globe"/></svg><span data-sv="22 språk">22 languages</span></li>
+        <li><svg aria-hidden="true"><use href="#privacy"/></svg><span data-sv="Inget konto krävs">No account needed</span></li>
+        <li><svg aria-hidden="true"><use href="#code"/></svg><a href="https://github.com/voltura/voltura-weeknumber" data-sv="Gratis och öppen källkod">Free and open source</a></li>
+      </ul>
+    </div>
+  </section>
+  <section class="wrap section" id="features" aria-labelledby="features-title">
+    <div class="section-copy">
+      <h2 id="features-title"><span data-sv="Från vecka till datum">From week to dates</span><em>.</em></h2>
+      <p data-sv="Ska vi ses vecka tre? Skriv 2027-W03 för att se exakta datum, även över ett årsskifte.">“Can we meet in week three?” Type 2027-W03 to get the exact dates, even around New Year.</p>
+    </div>
+    <div class="tour">
+      <div class="choices" role="group" aria-label="App previews" data-label-sv="Bilder från appen">
+        <button type="button" data-screen="window" aria-pressed="true">
+          <strong data-sv="Sök och kopiera">Find and copy</strong>
+          <span data-sv="Tryck Ctrl+L och skriv ett datum, v. 12 eller +6. Kopiera svaret med Ctrl+C eller välj bland tio format.">Press Ctrl+L and type a date, W12 or +6. Copy the answer with Ctrl+C or choose from ten formats.</span>
+        </button>
+        <button type="button" data-screen="tray-calendar-month" aria-pressed="false">
+          <strong data-sv="Kalender vid klockan">Calendar by the clock</strong>
+          <span data-sv="Klicka på ikonen för att se månaden. Fäst kalendern medan du planerar. Importera helgdagar och möten som lokala kopior.">Click the tray icon for the month. Pin it while you plan. Import holidays and appointments as local snapshots.</span>
+        </button>
+        <button type="button" data-screen="calendar-month" aria-pressed="false">
+          <strong data-sv="Välj veckoregler">Choose your week rules</strong>
+          <span data-sv="Följ Windows, ISO 8601 eller egna regler. Högerklicka på en vecka för att kopiera den eller exportera till en annan kalender.">Follow Windows, ISO 8601 or your own rules. Right-click a week to copy it or export it to another calendar.</span>
+        </button>
+        <button type="button" data-screen="date-span" aria-pressed="false">
+          <strong data-sv="Räkna dagar">Count the days</strong>
+          <span data-sv="Jämför två datum i veckor, vardagar samt lördagar och söndagar. Hitta också dag på året och julianskt dagnummer.">Compare two dates in weeks, weekdays and weekend days. Look up the day of the year or a Julian day number.</span>
+        </button>
+      </div>
+      <div class="screen">
+        <a id="zoom" href="/docs/images/en/window-dark.png" aria-label="Enlarge screenshot" data-label-sv="Förstora skärmbilden">
+          <img id="preview" src="/docs/images/en/window-dark.png" loading="lazy" width="788" height="605" alt="WeekNumber showing the date range for week 52">
+          <svg aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+      </div>
+    </div>
+    <div class="links">
+      <a href="https://youtu.be/VJrlVT-3_Gs"><svg aria-hidden="true"><use href="#play"/></svg><span data-sv="Se introduktionen (2 min)">Watch the walkthrough (2 min)</span></a>
+      <a href="#calendar-import" data-sv="Importera kalendrar">Import calendars</a>
+      <a href="#calendar-export" data-sv="Exportera veckor">Export week numbers</a>
+    </div>
+    <dialog id="lightbox" aria-label="App screenshot" data-label-sv="Skärmbild">
+      <form method="dialog"><button class="dismiss" aria-label="Close" data-label-sv="Stäng">×</button></form>
+      <img alt="">
+    </dialog>
+  </section>
+  <section id="download" aria-labelledby="download-title">
+    <div class="wrap section">
+      <div class="section-copy">
+        <h2 id="download-title"><span data-sv="Hämta WeekNumber">Get WeekNumber</span><em>.</em></h2>
+        <p>Windows x64 &nbsp;·&nbsp; v{{ site.data.downloads.version }} &nbsp;·&nbsp; <a href="https://github.com/voltura/voltura-weeknumber/releases/tag/v{{ site.data.downloads.version }}" data-sv="Nyheter i versionen">Release notes</a></p>
+      </div>
+      <div class="downloads">
+        <article>
+          <h3 data-sv="Offlineinstallation">Offline installer</h3>
+          <p data-sv="Rekommenderas. Allt ingår, så du slipper installera .NET separat.">Recommended. Everything is included, so you can skip the separate .NET installation.</p>
+          <a class="button primary" href="https://github.com/voltura/voltura-weeknumber/releases/download/v{{ site.data.downloads.version }}/{{ site.data.downloads.full.file }}"><span data-sv="Hämta EXE">Get EXE</span> · {{ site.data.downloads.full.mb }} MB <svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        </article>
+        <article>
+          <h3 data-sv="Liten installation">Small installer</h3>
+          <p data-sv="För dig som har .NET 10 Desktop. Om det saknas hämtas och installeras det från Microsoft. Det kan ta flera minuter.">For PCs with .NET 10 Desktop. If needed, setup downloads and installs it from Microsoft. This can take several minutes.</p>
+          <a class="button secondary" href="https://github.com/voltura/voltura-weeknumber/releases/download/v{{ site.data.downloads.version }}/{{ site.data.downloads.standard.file }}"><span data-sv="Hämta EXE">Get EXE</span> · {{ site.data.downloads.standard.mb }} MB <svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        </article>
+        <article>
+          <h3 data-sv="Portabel ZIP">Portable ZIP</h3>
+          <p data-sv="Packa upp i en skrivbar mapp och kör VolturaWeekNumber.exe. Allt ingår. Du uppdaterar själv.">Extract to a writable folder and run VolturaWeekNumber.exe. Includes the runtime. Update manually.</p>
+          <a class="button secondary" href="https://github.com/voltura/voltura-weeknumber/releases/download/v{{ site.data.downloads.version }}/{{ site.data.downloads.portable.file }}"><span data-sv="Hämta ZIP">Get ZIP</span> · {{ site.data.downloads.portable.mb }} MB <svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        </article>
+      </div>
+      <p class="note" data-sv="Voltura AB använder ett självsignerat certifikat. Windows kan därför visa en varning om okänd utgivare. Kontrollera filen mot värdet nedan.">Voltura AB uses a self-signed certificate. Windows may show an unknown publisher warning. You can check the downloaded file against the values below.</p>
+      <details class="hash">
+        <summary data-sv="Verifiera hämtningen med SHA-256">Verify the download with SHA-256</summary>
+        <p data-sv="Öppna PowerShell i mappen med filen och byt ut filnamnet i kommandot. Kontrollera att värdet stämmer med rätt fil.">Open PowerShell in your download folder and substitute your filename. Compare the result with the matching file below.</p>
+        <code>Get-FileHash .\{{ site.data.downloads.full.file }} -Algorithm SHA256</code>
+        <dl>
+          <dt>{{ site.data.downloads.full.file }}</dt><dd><code>{{ site.data.downloads.full.sha256 }}</code></dd>
+          <dt>{{ site.data.downloads.standard.file }}</dt><dd><code>{{ site.data.downloads.standard.sha256 }}</code></dd>
+          <dt>{{ site.data.downloads.portable.file }}</dt><dd><code>{{ site.data.downloads.portable.sha256 }}</code></dd>
+        </dl>
+      </details>
+    </div>
+  </section>
+  <section class="wrap section help" id="help" aria-labelledby="help-title">
+    <h2 id="help-title"><span data-sv="Frågor">Questions</span><em>?</em></h2>
+    <div>
+      <details>
+        <summary data-sv="Var hittar jag veckonumret?">Where is the week number?</summary>
+        <p data-sv="Öppna WeekNumber. Leta efter kalenderikonen vid klockan, även bland dolda ikoner. Dra fram den i aktivitetsfältet om det behövs. Vänsterklicka för att visa eller dölja kalendern. Högerklicka för huvudfönstret, inställningar eller Avsluta.">Open WeekNumber. Look beside the clock and in the hidden icons menu. Drag the calendar icon onto the taskbar if needed. Left-click to show or hide the calendar. Right-click for the main window, preferences or Exit.</p>
+        <p data-sv="Du kan flytta och fästa kalendern, växla månad och år via rubriken eller trycka på Esc för att dölja den. När du stänger huvudfönstret finns veckonumret kvar.">Move or pin the calendar, use the heading to browse months and years, or press Escape to hide it. Closing the main window leaves the week number in the tray.</p>
+      </details>
+      <details>
+        <summary data-sv="Varför visar appen en annan vecka än webbplatsen?">Why does my app show a different week?</summary>
+        <p data-sv="Webbplatsen visar ISO 8601. Veckan börjar på måndag och årets första vecka innehåller 4 januari. Appen följer normalt dina nationella inställningar i Windows. Välj ISO eller egna regler i inställningarna. Ett uttryck som 2027-W03 tolkas alltid enligt ISO.">This page uses ISO 8601. Weeks start on Monday and week one contains January 4. The app follows your Windows region by default. Choose ISO or custom rules in Preferences. An entry such as 2027-W03 always uses ISO.</p>
+      </details>
+      <details id="calendar-import">
+        <summary data-sv="Hur importerar jag helgdagar och möten?">How do I import holidays and events?</summary>
+        <p data-sv="Välj Importera kalender och öppna en .ics-fil eller ange en webbadress. En punkt markerar dagar med händelser i kalendern vid klockan. Välj dagen för att se tider, plats och beskrivning.">Choose Import calendar and open an .ics file or enter a web address. Dots mark dates with events in the tray calendar. Select a day for times, location and details.</p>
+        <p data-sv="Varje import är en lokal kopia. Återkommande händelser och flera kalendrar stöds. Ersätt en kopia när planerna ändras eller ta bort den under Kalendrar. Ingen automatisk synkronisering sker.">Each import is a local snapshot. Recurring events and multiple calendars are supported. Replace a snapshot when plans change or remove it under Calendars. There is no automatic sync.</p>
+      </details>
+      <details id="calendar-export">
+        <summary data-sv="Kan jag lägga till veckonummer i en annan kalender?">Can I add week numbers to another calendar?</summary>
+        <p data-sv="Högerklicka eller tryck Skift+F10 på en vecka eller ett datum och exportera till .ics. Öppna filen i din kalenderapp. Varje vecka får en heldagsmarkering på första dagen utan påminnelse eller bokad tid. Månader och år innehåller veckor som börjar under perioden.">Right-click a week or date, or press Shift+F10, and export an .ics file. Open it in your calendar app. Each week gets an all-day marker on its first day with no reminders or blocked time. Month and year exports include weeks that start in the period.</p>
+      </details>
+      <details>
+        <summary data-sv="Kan jag ändra språk, ikon och kortkommandon?">Can I change language, icon and shortcuts?</summary>
+        <p data-sv="Välj bland 22 språk oberoende av kalenderreglerna. Följ Windows tema eller välj ljust eller mörkt. Anpassa ikonen, spara den som ICO, exportera inställningar eller välj egna kortkommandon för veckonumret och kalendern.">Choose from 22 languages independently of your week rules. Follow Windows or choose light or dark mode. Customize the icon, save it as an ICO, export preferences or assign separate global shortcuts to the week lookup and tray calendar.</p>
+      </details>
+      <details>
+        <summary data-sv="Vilka data lämnar min dator?">What leaves my computer?</summary>
+        <p data-sv="Datum och kalenderuppslag stannar på din dator. Automatiska uppdateringar hämtas från GitHub och du väljer när de installeras. Stäng av funktionen under Om. En webbimport kontaktar kalenderleverantören när du ber om det. Webbplatsen sparar ditt språk och tema lokalt.">Dates and lookups stay on your computer. Installed copies check GitHub for updates and download them automatically. You choose when to install, and can disable checks under About. A web import contacts its provider when requested. This page remembers language and theme locally.</p>
+        <a href="https://github.com/voltura/voltura-weeknumber/blob/main/PRIVACY.md" data-sv="Integritetspolicy">Privacy policy</a>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot-brand">
+      <a class="brand" href="https://voltura.se/"><img src="/assets/brand/logo.png" loading="lazy" alt="Voltura AB"></a>
+      <p data-sv="Utvecklat i Stockholm av Voltura AB.">Made in Stockholm by Voltura AB.</p>
+    </div>
+    <div>
+      <a href="https://github.com/voltura/voltura-weeknumber" data-sv="Källkod">Source code</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/releases" data-sv="Alla versioner">All releases</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/issues/new?template=bug_report.yml" data-sv="Rapportera ett fel">Report a bug</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/PRIVACY.md" data-sv="Integritet">Privacy</a>
+    </div>
+    <div>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/CONTRIBUTING.md" data-sv="Bidra">Contribute</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/docs/architecture.md" data-sv="Arkitektur">Architecture</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/docs/validation.md" data-sv="Tester">Validation</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/SECURITY.md" data-sv="Säkerhet">Security</a>
+    </div>
+    <div>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/LICENSE" data-sv="MIT-licens">MIT license</a>
+      <a href="https://github.com/voltura/voltura-weeknumber/blob/main/THIRD-PARTY-NOTICES.md" data-sv="Tredjepartslicenser">Third-party notices</a>
+      <a href="https://ko-fi.com/G2G74W5F8">Ko-fi</a>
+      <a href="https://www.paypal.com/donate?hosted_button_id=7PN65YXN64DBG">PayPal</a>
+    </div>
+  </div>
+</footer>

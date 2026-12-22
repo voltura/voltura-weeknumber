@@ -264,6 +264,8 @@ $assets = @(
     "VolturaWeekNumber-Update-$Version.sig"
 ) | ForEach-Object { (Get-Item -LiteralPath (Join-Path $root "artifacts/publish/$_")).FullName }
 
+& "$PSScriptRoot/update-site-release.ps1" -Version $Version
+
 if ($PrepareOnly)
 {
     Write-ReleaseSuccess "Version $Version prepared locally"

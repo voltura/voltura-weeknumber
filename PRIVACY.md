@@ -16,6 +16,10 @@ Starting with Windows creates an application-specific entry in the current user'
 
 The app also attempts to make its tray icon visible and, once per Windows user, save a position near the clock using the current user's Windows tray settings. A `TrayOrderPlacementAttempted` marker under `HKCU\Software\Voltura\WeekNumber` remains after uninstall so reinstalling does not repeat the placement attempt. It contains no personal information.
 
+## Website
+
+The promo site uses GitHub Pages. The browser calculates the interactive ISO week calendar locally. Language and theme choices are saved in browser storage when available. Selecting a week does not send its dates to a server. Copy writes a week reference to the clipboard when requested. Fonts and graphics load from the same site. The page has no analytics or third-party tracking scripts.
+
 ## Network requests
 
 Importing a calendar from a web address downloads it from that address and any redirects. The calendar provider receives the requested address, including its query parameters, and normal network information such as your IP address. This happens only when you import or replace a calendar; there is no automatic refresh. The app stores the downloaded calendar and its filename without separately saving the entered web address.
