@@ -309,7 +309,14 @@ public sealed class PreferencesUiTests(WpfTestFixture fixture)
                         + button.ActualHeight / 2;
 
                     Assert.True(label.TranslatePoint(new Point(), row).X < button.TranslatePoint(new Point(), row).X);
-                    Assert.Equal(labelCenter, buttonCenter, 1);
+                    // Layout rounding places the edges on physical pixels. An odd-height
+                    // label and even-height button can only center to half a pixel.
+
+                    var scale = VisualTreeHelper.GetDpi(row).DpiScaleY;
+                    var offsetPixels = Math.Abs(labelCenter - buttonCenter) * scale;
+
+                    Assert.Equal(VerticalAlignment.Center, label.VerticalAlignment);
+                    Assert.InRange(offsetPixels, 0, 0.500001);
                 }
 
                 model.Editor.WeekNumberShortcut = new(true, true, false, false, 0x57);
