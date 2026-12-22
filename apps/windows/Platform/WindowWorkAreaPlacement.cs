@@ -43,6 +43,20 @@ internal static partial class WindowWorkAreaPlacement
         }
     }
 
+    // Tests and review captures request a logical size explicitly. A native DPI
+    // notification must never overwrite that request during the next layout pass.
+    internal static void RequestSize(Window window, double width, double height)
+    {
+        if (PlacementStates.TryGetValue(window, out var state))
+        {
+            state.PreferredSize = new WpfSize(width, height);
+        }
+
+        window.Width = width;
+        window.Height = height;
+        window.UpdateLayout();
+    }
+
     internal static Rect CalculateBounds(Rect workArea, WpfSize requestedSize)
     {
         var width = Math.Min(requestedSize.Width, workArea.Width);

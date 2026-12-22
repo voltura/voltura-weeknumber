@@ -73,7 +73,7 @@ public sealed class WeekReferenceTests
         var result = WeekCalculator.Calculate(date, new(CalendarMode.Iso), CultureInfo.InvariantCulture);
 
         return WeekReferenceFormatter.Format(
-            [new(date, result.Number, WeekReferenceFormatter.RangeFromStart(result.WeekStart))],
+            [new(date, result.Number, WeekCalculator.Range(date, new(CalendarMode.Iso), CultureInfo.InvariantCulture))],
             format, strings.Culture, strings["WeekNumberFormat"]);
     }
 }

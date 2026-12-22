@@ -25,7 +25,21 @@ public partial class TrayCalendarWindow
         store.Changed += ImportsChanged;
     }
 
-    private void ImportsChanged() => _ = Dispatcher.InvokeAsync(RefreshEvents);
+    private void ImportsChanged() => _ = Dispatcher.InvokeAsync(() =>
+    {
+        _eventsWindow?.Hide();
+        RefreshEvents();
+    });
+
+    private void ClearProjection()
+    {
+        _eventQuery?.Cancel();
+        _occurrences = [];
+        _importStore?.SetVisibleRange(null);
+        EventError.Text = "";
+        EventError.ToolTip = null;
+        EventError.Visibility = Visibility.Collapsed;
+    }
 
     internal Task EventRefresh { get; private set; } = Task.CompletedTask;
     internal void RefreshEvents()
@@ -38,7 +52,7 @@ public partial class TrayCalendarWindow
 
     private async Task RefreshEventsAsync()
     {
-        _eventQuery?.Cancel();
+        ClearProjection();
 
         if (_exit || !IsVisible || !Model.IsMonth || _importStore is null || _importStore.IsStopping)
         {
@@ -61,13 +75,16 @@ public partial class TrayCalendarWindow
 
         try
         {
-            var occurrences = await _importStore.QueryAsync(days.Min(day => day.Date!.Value), days.Max(day => day.Date!.Value), query.Token);
+            var view = new WeekRange(days.Min(day => day.Date!.Value), days.Max(day => day.Date!.Value));
+            _importStore.SetVisibleRange(view);
+            var projection = await _importStore.QueryAsync(view.Start, view.End, query.Token);
 
             if (query.IsCancellationRequested || !ReferenceEquals(_eventQuery, query) || !IsVisible)
             {
                 return;
             }
 
+            var occurrences = projection.Events;
             _occurrences = occurrences;
 
             foreach (var day in days)
@@ -75,8 +92,12 @@ public partial class TrayCalendarWindow
                 day.SetEventCount(occurrences.Count(item => item.Includes(day.Date!.Value)));
             }
 
-            EventError.Text = "";
-            EventError.Visibility = Visibility.Collapsed;
+            var failures = projection.Failures.Concat(_importStore.FailedSources).ToArray();
+
+            EventError.Text = string.Join(Environment.NewLine, failures.Select(item =>
+                $"{item.FileName} · {Strings.Current[item.Error]}"));
+            EventError.ToolTip = EventError.Text;
+            EventError.Visibility = failures.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
             if (_eventsWindow is { IsVisible: true, Date: { } date })
             {
@@ -161,7 +182,8 @@ public partial class TrayCalendarWindow
 
     private void ReleaseEvents()
     {
-        _eventQuery?.Cancel();
+        ClearProjection();
+        _copyFeedback?.Cancel();
 
         if (_importStore is not null)
         {

@@ -14,7 +14,7 @@ internal sealed class CalendarMessageWindow : Window
         HorizontalAlignment = HorizontalAlignment.Right,
     };
 
-    internal CalendarMessageWindow(string message, bool confirmation = false)
+    internal CalendarMessageWindow(string message, bool confirmation = false, bool manage = false)
     {
         Title = confirmation
             ? Strings.Current["RemoveCalendar"]
@@ -34,7 +34,7 @@ internal sealed class CalendarMessageWindow : Window
         SetButtonContent(DismissButton, "Close", "\uE8BB");
         DismissButton.Click += (_, _) => Close();
 
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -55,6 +55,15 @@ internal sealed class CalendarMessageWindow : Window
             SetButtonContent(remove, "RemoveCalendar", "\uE74D");
             remove.Click += (_, _) => DialogResult = true;
             actions.Children.Add(remove);
+        }
+
+        if (manage)
+        {
+            var calendars = new Button { Width = double.NaN, MinWidth = 0, Margin = new Thickness(0, 0, 8, 0) };
+
+            SetButtonContent(calendars, "ImportedCalendars", "\uE787");
+            calendars.Click += (_, _) => DialogResult = true;
+            actions.Children.Insert(0, calendars);
         }
 
         content.Children.Add(actions);

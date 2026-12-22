@@ -18,7 +18,7 @@
 !define APP_NAME "Voltura WeekNumber"
 !define PUBLISHER "Voltura AB"
 !define DEVELOPER "Joakim Skoglund"
-!define PRODUCT_URL "https://voltura.github.io/voltura-weeknumber"
+!define PRODUCT_URL "https://weeknumber.voltura.se"
 !define POSTAL_ADDRESS "Voltura AB, H${U+00E4}stholmsv${U+00E4}gen 33, SE-131 71 Nacka, Sweden"
 !if "${VARIANT}" == "full"
   !define INSTALLER_FILE_SUFFIX "-full"
@@ -93,12 +93,19 @@ Section "Install"
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "maintain.ps1"
-  File "prerequisite.ps1"
   File "prepare-payload.ps1"
 !if "${VARIANT}" == "standard"
-  nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prerequisite.ps1"'
+  File "prerequisite.ps1"
+  runtimeRetry:
+  DetailPrint "$(CheckingRuntime)"
+  StrCpy $3 ""
+  IfSilent runtimeRun
+  StrCpy $3 '-StatusHandle "$mui.InstFilesPage.Text" -ProgressHandle "$mui.InstFilesPage.ProgressBar" -DownloadText "$(DownloadingRuntime)" -VerifyText "$(VerifyingRuntime)" -InstallText "$(InstallingRuntime)"'
+  runtimeRun:
+  nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prerequisite.ps1" $3'
   Pop $0
   Pop $1
+  StrCmp $1 "" +2
   DetailPrint "$1"
   FileOpen $2 "$LOCALAPPDATA\Voltura\WeekNumber\setup.log" a
   FileSeek $2 0 END
@@ -108,7 +115,10 @@ Section "Install"
     SetRebootFlag true
     SetErrorLevel 3010
   ${ElseIf} $0 != 0
-    MessageBox MB_ICONSTOP "$(RuntimeFailed)"
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(RuntimeFailed)" /SD IDCANCEL IDRETRY runtimeRetry
+    MessageBox MB_YESNO|MB_ICONQUESTION "$(OpenOffline)" /SD IDNO IDNO runtimeFailed
+    ExecShell "open" "https://weeknumber.voltura.se/#download"
+    runtimeFailed:
     SetErrorLevel 1
     Abort
   ${EndIf}
@@ -116,10 +126,12 @@ Section "Install"
   SetOutPath "$PLUGINSDIR\payload"
   File /r "${PAYLOAD}\*"
   WriteUninstaller "$PLUGINSDIR\payload\Uninstall.exe"
+  DetailPrint "$(InstallingApp)"
   ; The generated uninstaller is hashed after creation, before verified staging.
   nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prepare-payload.ps1" -Payload "$PLUGINSDIR\payload"'
   Pop $0
   Pop $1
+  StrCmp $1 "" +2
   DetailPrint "$1"
   FileOpen $2 "$LOCALAPPDATA\Voltura\WeekNumber\setup.log" a
   FileSeek $2 0 END
@@ -129,16 +141,18 @@ Section "Install"
     SetErrorLevel 1
     Abort "$(Failed)"
   ${EndIf}
+  DetailPrint "$(InstallingApp)"
   nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\maintain.ps1" -Payload "$PLUGINSDIR\payload" -Variant "${VARIANT}" -SetupPath "$EXEPATH"'
   Pop $0
   Pop $1
+  StrCmp $1 "" +2
   DetailPrint "$1"
   FileOpen $2 "$LOCALAPPDATA\Voltura\WeekNumber\setup.log" a
   FileSeek $2 0 END
   FileWrite $2 "$1$\r$\nExit: $0$\r$\n"
   FileClose $2
   ${If} $0 != 0
-    MessageBox MB_ICONSTOP "$(Failed)"
+    MessageBox MB_ICONSTOP "$(Failed)" /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
@@ -152,13 +166,13 @@ Section "Uninstall"
   SetOutPath "$PLUGINSDIR"
   File "maintain.ps1"
   StrCpy $1 ""
-  MessageBox MB_YESNO|MB_DEFBUTTON2 "$(RemoveData)" IDNO keepSettings
+  MessageBox MB_YESNO|MB_DEFBUTTON2 "$(RemoveData)" /SD IDNO IDNO keepSettings
     StrCpy $1 "-RemoveSettings"
   keepSettings:
   nsExec::ExecToLog '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\maintain.ps1" -Mode Uninstall $1'
   Pop $0
   ${If} $0 != 0
-    MessageBox MB_ICONSTOP "$(Failed)"
+    MessageBox MB_ICONSTOP "$(Failed)" /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}

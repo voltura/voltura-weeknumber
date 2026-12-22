@@ -10,7 +10,7 @@ namespace VolturaWeekNumber.Features.Updates;
 internal sealed class UpdateService : IAsyncDisposable
 {
     public const string ProjectUrl = "https://github.com/voltura/voltura-weeknumber";
-    public const string ProductUrl = "https://voltura.github.io/voltura-weeknumber/";
+    public const string ProductUrl = "https://weeknumber.voltura.se/";
     private static readonly string[] MetadataFiles =
     [
         "manifest.json",
@@ -28,6 +28,7 @@ internal sealed class UpdateService : IAsyncDisposable
     private readonly ApplicationLog? _log;
     private readonly Func<string, CancellationToken, Task> _install;
     private Task? _worker;
+    private Task _restoring = Task.CompletedTask;
     private volatile bool _automatic;
     private volatile UpdateState _state = new(UpdateStatus.Idle);
     public UpdateState State => _state;
@@ -112,7 +113,8 @@ internal sealed class UpdateService : IAsyncDisposable
                 return;
             }
 
-            await RestorePendingAsync();
+            _restoring = RestorePendingAsync();
+            await _restoring;
             await Task.Delay(TimeSpan.FromMinutes(2), _stop.Token);
 
             while (!_stop.IsCancellationRequested)
@@ -130,6 +132,7 @@ internal sealed class UpdateService : IAsyncDisposable
 
     public async Task CheckAsync()
     {
+        await _restoring;
         if (!Eligible || State.Busy || !await _gate.WaitAsync(0, _stop.Token))
         {
             return;

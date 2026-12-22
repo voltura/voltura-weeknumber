@@ -39,6 +39,10 @@ public partial class MainWindow : Window
         _clipboard = clipboard;
         InitializeComponent();
         DataContext = model;
+        PreviewKeyDown += WindowKeyDown;
+        DateInput.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler(DateEdited), true);
+        DateInput.PreviewLostKeyboardFocus += CommitOnBlur;
+        UpdateLanguage();
         CalendarPage.DataContext = model.CalendarBrowser;
         SelectedWeekCopy.CopyRequested += format => CopyWeek(model.CopyText(format));
         LookupWeekCopy.CopyRequested += format => CopyWeek(model.WeekLookup.CopyText(format));
@@ -49,7 +53,7 @@ public partial class MainWindow : Window
         AddHandler(Expander.ExpandedEvent, new RoutedEventHandler(OnExpanded));
     }
 
-    private void CopyWeek(string text)
+    internal void CopyWeek(string text)
     {
         if (text.Length == 0)
         {
@@ -62,7 +66,8 @@ public partial class MainWindow : Window
                 : "CopyFailed"];
     }
 
-    public void Open(MainPage tab = MainPage.WeekNumber)
+    private bool _skipAboutCheck;
+    public void Open(MainPage tab = MainPage.WeekNumber, bool checkUpdates = true)
     {
         Show();
 
@@ -74,7 +79,15 @@ public partial class MainWindow : Window
         WindowWorkAreaPlacement.EnsureVisibleOnCurrentMonitor(this);
         Activate();
         // Showing the window restores focus and can reselect the previously focused tab.
-        Tabs.SelectedIndex = (int)tab;
+        _skipAboutCheck = !checkUpdates;
+        try
+        {
+            Tabs.SelectedIndex = (int)tab;
+        }
+        finally
+        {
+            _skipAboutCheck = false;
+        }
         ((CalendarViewModel)DataContext).CalendarBrowser.SetActive(CalendarTab.IsSelected);
         FocusDatePageHeader();
     }
@@ -86,7 +99,7 @@ public partial class MainWindow : Window
             ((CalendarViewModel)DataContext).CalendarBrowser.SetActive(CalendarTab.IsSelected && IsVisible);
             FocusDatePageHeader();
 
-            if (Tabs.SelectedIndex == (int)MainPage.About)
+            if (Tabs.SelectedIndex == (int)MainPage.About && !_skipAboutCheck)
             {
                 ActionRequested?.Invoke("about-update");
             }
@@ -125,9 +138,16 @@ public partial class MainWindow : Window
     {
         if (parent is DatePicker picker)
         {
-            // WPF updates calendar language, but leaves unchanged dates formatted in the old language.
-            picker.SetCurrentValue(DatePicker.TextProperty,
-                picker.SelectedDate?.ToString("d", Strings.Current.Culture) ?? string.Empty);
+            var region = CultureInfo.CurrentCulture;
+            picker.DateValidationError -= InvalidDate;
+            picker.DateValidationError += InvalidDate;
+            picker.Language = XmlLanguage.GetLanguage(region.IetfLanguageTag.Length == 0 ? "en-US" : region.IetfLanguageTag);
+            picker.FirstDayOfWeek = region.DateTimeFormat.FirstDayOfWeek;
+            if (!picker.IsKeyboardFocusWithin)
+            {
+                picker.SetCurrentValue(DatePicker.TextProperty,
+                    picker.SelectedDate?.ToString("d", region) ?? string.Empty);
+            }
 
             return;
         }
@@ -138,11 +158,27 @@ public partial class MainWindow : Window
         }
     }
 
-    // These toggles save immediately; do not accept edits while their save action is gated.
+    private bool _checking;
+    private bool _updateBusy;
+
+    internal void SetChecking(bool checking)
+    {
+        _checking = checking;
+        UpdateAvailability();
+    }
+
+    private void UpdateAvailability()
+    {
+        AutomaticUpdateCheck.IsEnabled = PreferenceControls.IsEnabled && !_checking && !_updateBusy;
+        CheckUpdateButton.IsEnabled = !_checking && !_updateBusy;
+        InstallButton.IsEnabled = PreferenceControls.IsEnabled && !_checking && !_updateBusy;
+    }
+
+    // Disable the parent so the individual draft and selection bindings stay intact.
     internal void SetActionsBusy(bool busy)
     {
-        AutomaticUpdateCheck.IsEnabled = !busy;
-        AlwaysOnTopCheck.IsEnabled = !busy;
+        PreferenceControls.IsEnabled = !busy;
+        UpdateAvailability();
 
         if (Tabs.Template.FindName("HeaderPinToggle", Tabs) is ToggleButton pin)
         {
@@ -171,7 +207,8 @@ public partial class MainWindow : Window
             CheckUpdateButton,
             checkUpdateLabel
         );
-        CheckUpdateButton.IsEnabled = !state.Busy;
+        _updateBusy = state.Busy;
+        UpdateAvailability();
         InstallButton.Visibility = state.Ready
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -252,8 +289,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void FindWeekClick(object sender, RoutedEventArgs args) =>
+    private void FindWeekClick(object sender, RoutedEventArgs args) => FindWeek();
+
+    private void FindWeek()
+    {
         ((CalendarViewModel)DataContext).WeekLookup.Find();
+        _ = Dispatcher.InvokeAsync(() => WeekLookupExpander.BringIntoView(), DispatcherPriority.Loaded);
+    }
 
     private void WeekLookupExpanded(object sender, RoutedEventArgs args) =>
         ((CalendarViewModel)DataContext).WeekLookup.Refresh(DateTime.Today);
@@ -284,7 +326,12 @@ public partial class MainWindow : Window
 
     private void WeekLookupKeyDown(object sender, KeyEventArgs args)
     {
-        if (args.Key == Key.Space)
+        if (args.Key == Key.Enter)
+        {
+            FindWeek();
+            args.Handled = true;
+        }
+        else if (args.Key == Key.Space)
         {
             args.Handled = true;
         }

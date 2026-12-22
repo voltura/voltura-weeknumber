@@ -33,5 +33,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <!-- Use current TZDB data instead of Ical.Net's minimum version. -->
+    <PackageReference Include="NodaTime" Version="3.3.7" />
   </ItemGroup>
 </Project>

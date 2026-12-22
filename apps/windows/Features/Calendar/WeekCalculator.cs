@@ -40,6 +40,15 @@ public static class WeekCalculator
         );
     }
 
+    internal static WeekRange Range(DateOnly date, CalendarOptions options, CultureInfo region)
+    {
+        var offset = ((int)date.DayOfWeek - (int)FirstWeekday(options, region) + 7) % 7;
+        var start = date.DayNumber - offset;
+
+        return new(DateOnly.FromDayNumber(Math.Max(0, start)),
+            DateOnly.FromDayNumber(Math.Min(DateOnly.MaxValue.DayNumber, start + 6)));
+    }
+
     internal static DayOfWeek FirstWeekday(CalendarOptions options, CultureInfo region) =>
         ResolveConvention(options, region).First;
 
@@ -128,14 +137,7 @@ public static class WeekCalculator
                     && (ranges.Count == 0 || ranges[^1].Start != result.WeekStart)
                 )
                 {
-                    ranges.Add(
-                        new(
-                            result.WeekStart,
-                            DateOnly.FromDayNumber(
-                                Math.Min(DateOnly.MaxValue.DayNumber, result.WeekStart.DayNumber + 6)
-                            )
-                        )
-                    );
+                    ranges.Add(Range(date, options, region));
                 }
             }
             catch (ArgumentOutOfRangeException)

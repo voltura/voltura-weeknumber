@@ -78,6 +78,7 @@ public partial class App : System.Windows.Application
                 var cpu = process.TotalProcessorTime.TotalMilliseconds;
                 var handles = process.HandleCount;
                 var memory = process.WorkingSet64;
+                var privateBytes = process.PrivateMemorySize64;
                 var renders = _runtime.IconRenderCount;
                 var samples = new List<object>();
 
@@ -91,6 +92,8 @@ public partial class App : System.Windows.Application
                             seconds = sample * 30,
                             handles = process.HandleCount,
                             workingSet = process.WorkingSet64,
+                            privateBytes = process.PrivateMemorySize64,
+                            managedBytes = GC.GetTotalMemory(false),
                             cpuMilliseconds = process.TotalProcessorTime.TotalMilliseconds - cpu,
                             iconRenders = _runtime.IconRenderCount,
                         }
@@ -113,7 +116,10 @@ public partial class App : System.Windows.Application
                     samples,
                     perMonitorV2 = _runtime.IsPerMonitorV2,
                     dpi = _runtime.CurrentDpi,
-                    window = WindowDpiDiagnostics.Capture(_runtime.Window),
+                    privateBytesBefore = privateBytes,
+                    privateBytesAfter = process.PrivateMemorySize64,
+                    windowCreated = _runtime.IsWindowCreated,
+                    window = _runtime.IsWindowCreated ? (object)WindowDpiDiagnostics.Capture(_runtime.Window) : null,
                 };
 
                 Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
@@ -148,14 +154,14 @@ public partial class App : System.Windows.Application
 
                     var reviewWidth = _runtime.Window.Width;
 
-                    _runtime.Window.Width = _runtime.Window.MinWidth;
+                    WindowWorkAreaPlacement.RequestSize(_runtime.Window, _runtime.Window.MinWidth, _runtime.Window.Height);
                     _runtime.Window.UpdateLayout();
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                     Capture(
                         _runtime.Window,
                         Path.Combine(output, "date-span-narrow-" + theme + ".png")
                     );
-                    _runtime.Window.Width = reviewWidth;
+                    WindowWorkAreaPlacement.RequestSize(_runtime.Window, reviewWidth, _runtime.Window.Height);
                     _runtime.Window.Open(MainPage.Calendar);
 
                     var browser = _runtime.Model.CalendarBrowser;
@@ -206,6 +212,7 @@ public partial class App : System.Windows.Application
 
                     _runtime.Window.Open(MainPage.Preferences);
                     _runtime.Window.ApplicationPreferences.IsExpanded = true;
+                    await SettleSectionAsync(_runtime.Window.ApplicationPreferences);
                     _runtime.Window.CalendarPreferences.IsExpanded = false;
                     _runtime.Window.IconPreferences.IsExpanded = false;
                     _runtime.Window.PreferencesScroll.ScrollToTop();
@@ -232,17 +239,18 @@ public partial class App : System.Windows.Application
                     );
                     _runtime.Model.Editor.Edit(reviewDraft);
 
-                    _runtime.Window.Width = _runtime.Window.MinWidth;
+                    WindowWorkAreaPlacement.RequestSize(_runtime.Window, _runtime.Window.MinWidth, _runtime.Window.Height);
                     _runtime.Window.UpdateLayout();
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                     Capture(
                         _runtime.Window,
                         Path.Combine(output, "preferences-narrow-" + theme + ".png")
                     );
-                    _runtime.Window.Width = reviewWidth;
+                    WindowWorkAreaPlacement.RequestSize(_runtime.Window, reviewWidth, _runtime.Window.Height);
 
                     _runtime.Window.ApplicationPreferences.IsExpanded = false;
                     _runtime.Window.CalendarPreferences.IsExpanded = true;
+                    await SettleSectionAsync(_runtime.Window.CalendarPreferences);
                     _runtime.Window.IconPreferences.IsExpanded = false;
                     _runtime.Window.UpdateLayout();
                     _runtime.Window.PreferencesScroll.ScrollToTop();
@@ -255,6 +263,7 @@ public partial class App : System.Windows.Application
                     _runtime.Window.ApplicationPreferences.IsExpanded = false;
                     _runtime.Window.CalendarPreferences.IsExpanded = false;
                     _runtime.Window.IconPreferences.IsExpanded = true;
+                    await SettleSectionAsync(_runtime.Window.IconPreferences);
                     _runtime.Window.UpdateLayout();
                     _runtime.Window.PreferencesScroll.ScrollToTop();
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -264,6 +273,7 @@ public partial class App : System.Windows.Application
                         Path.Combine(output, "preferences-icon-" + theme + ".png")
                     );
                     _runtime.Window.ApplicationPreferences.IsExpanded = true;
+                    await SettleSectionAsync(_runtime.Window.ApplicationPreferences);
                     _runtime.Window.CalendarPreferences.IsExpanded = false;
                     _runtime.Window.IconPreferences.IsExpanded = false;
 
@@ -328,6 +338,39 @@ public partial class App : System.Windows.Application
             );
             await StopAsync(1);
         }
+    }
+
+    private static async Task SettleSectionAsync(System.Windows.Controls.Expander section)
+    {
+        // WPF can be idle between animation frames. Wait for the expanded content
+        // to be visible, full-sized and stable before capturing it.
+        var watch = Stopwatch.StartNew();
+        var previous = 0d;
+        var stable = 0;
+
+        while (watch.Elapsed < TimeSpan.FromSeconds(4))
+        {
+            await Task.Delay(32);
+            section.UpdateLayout();
+
+            if (section.IsExpanded && section.Content is FrameworkElement { IsVisible: true } panel
+                && panel.ActualHeight > 0 && section.ActualHeight >= panel.ActualHeight
+                && Math.Abs(section.ActualHeight - previous) < 0.1)
+            {
+                if (++stable >= 4 && watch.ElapsedMilliseconds >= 350)
+                {
+                    return;
+                }
+            }
+            else
+            {
+                stable = 0;
+            }
+
+            previous = section.ActualHeight;
+        }
+
+        throw new InvalidOperationException($"Section did not finish expanding: {section.Name}");
     }
 
     private static void Capture(Window window, string path)

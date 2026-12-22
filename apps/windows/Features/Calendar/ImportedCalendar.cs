@@ -56,7 +56,7 @@ internal static class CalendarImport
             calendar.Events.Count, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))), content);
     }
 
-    private static Ical.Net.Calendar Read(string content)
+    private static Ical.Net.Calendar Read(string content, CancellationToken token = default)
     {
         try
         {
@@ -87,6 +87,7 @@ internal static class CalendarImport
 
             foreach (var entry in calendar.Events)
             {
+                token.ThrowIfCancellationRequested();
                 if (entry.Status == "CANCELLED" && entry.RecurrenceIdentifier is { } cancelled)
                 {
                     entry.DtStart ??= cancelled.StartTime;
@@ -120,7 +121,7 @@ internal static class CalendarImport
 
             return calendar;
         }
-        catch (Exception error) when (error is not InvalidDataException && error is not OutOfMemoryException)
+        catch (Exception error) when (error is not InvalidDataException and not OperationCanceledException and not OutOfMemoryException)
         {
             throw new InvalidDataException("CalendarImportInvalid", error);
         }
@@ -139,28 +140,29 @@ internal static class CalendarImport
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var calendar = Read(source.Content);
-            // Include starts before the view whose duration overlaps it. Overrides may move a start.
-            var lookback = calendar.Events.Max(entry => Math.Max(0,
-                entry.EffectiveDuration.ToTimeSpanUnspecified().TotalDays));
-
-            lookback = Math.Max(lookback, calendar.Events.SelectMany(entry => entry.RecurrenceDates.GetAllPeriods())
-                .Select(period => period.EffectiveDuration?.ToTimeSpanUnspecified().TotalDays ?? 0).DefaultIfEmpty().Max());
-
-            var start = first.ToDateTime(TimeOnly.MinValue).AddDays(-Math.Min(first.DayNumber, Math.Ceiling(lookback) + 2));
-            var end = last == DateOnly.MaxValue
-                ? DateTime.MaxValue
-                : last.AddDays(1).ToDateTime(TimeOnly.MinValue);
-
             try
             {
+                var calendar = Read(source.Content, cancellationToken);
+                // Include starts before the view whose duration overlaps it. Overrides may move a start.
+                var lookback = calendar.Events.Max(entry => Math.Max(0,
+                    entry.EffectiveDuration.ToTimeSpanUnspecified().TotalDays));
+
+                lookback = Math.Max(lookback, calendar.Events.SelectMany(entry => entry.RecurrenceDates.GetAllPeriods())
+                    .Select(period => period.EffectiveDuration?.ToTimeSpanUnspecified().TotalDays ?? 0).DefaultIfEmpty().Max());
+
+                var start = first.ToDateTime(TimeOnly.MinValue).AddDays(-Math.Min(first.DayNumber, Math.Ceiling(lookback) + 2));
+                var end = last == DateOnly.MaxValue
+                    ? DateTime.MaxValue
+                    : last.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+                SkipHistory(calendar, start, cancellationToken);
                 ValidateEvaluationRange(calendar, end, cancellationToken);
 
                 var count = 0;
                 var periodLookups = new Dictionary<CalendarEvent, Dictionary<CalDateTime, Period>?>(ReferenceEqualityComparer.Instance);
 
                 foreach (var occurrence in calendar.GetOccurrences(new CalDateTime(start),
-                    new EvaluationOptions { MaxUnmatchedIncrementsLimit = 10000 })
+                    new EvaluationOptions { MaxUnmatchedIncrementsLimit = MaximumEvaluationIncrements })
                     .TakeWhileBefore(new CalDateTime(end.Date == DateTime.MaxValue.Date
                         ? DateTime.MaxValue
                         : end.AddDays(1))))
@@ -220,6 +222,88 @@ internal static class CalendarImport
         }
 
         return result.OrderByDescending(item => item.AllDay).ThenBy(item => item.Start).ThenBy(item => item.Title, StringComparer.CurrentCulture).ToArray();
+    }
+
+    // Operate on a fresh projection only. Never edit stored ICS or shorten the safety
+    // estimate for a rule the library will still seek from its original DTSTART.
+    private static void SkipHistory(Ical.Net.Calendar calendar, DateTime start, CancellationToken token)
+    {
+        var overrides = calendar.Events.Where(item => item.RecurrenceIdentifier is not null)
+            .Select(item => item.Uid).ToHashSet(StringComparer.Ordinal);
+
+        // Legacy multi-rule components stay on the bounded path.
+#pragma warning disable CS0618
+        foreach (var entry in calendar.Events.Where(e => e.RecurrenceRules.Count == 1).ToArray())
+        {
+            token.ThrowIfCancellationRequested();
+            var rule = entry.RecurrenceRules[0];
+            var origin = entry.DtStart!;
+
+            if (rule.Interval < 1 || origin.Value >= start || overrides.Contains(entry.Uid)
+                || entry.RecurrenceDates.GetAllPeriods().Any() || entry.RecurrenceDates.GetAllDates().Any() || entry.ExceptionRules.Count != 0)
+#pragma warning restore CS0618
+            {
+                continue;
+            }
+
+            // The lookback already includes duration, explicit periods and two offset days.
+            if (rule.Until is { } until && until.Value < start && (start - until.Value).TotalDays > 2)
+            {
+                calendar.Events.Remove(entry);
+                continue;
+            }
+
+            if (rule.ByMonth.Count + rule.ByWeekNo.Count + rule.ByYearDay.Count + rule.ByMonthDay.Count
+                + rule.ByDay.Count + rule.ByHour.Count + rule.ByMinute.Count + rule.BySecond.Count
+                + rule.BySetPosition.Count != 0)
+            {
+                continue;
+            }
+
+            var seconds = rule.Frequency switch
+            {
+                FrequencyType.Secondly => 1d,
+                FrequencyType.Minutely => 60d,
+                FrequencyType.Hourly => 3600d,
+                FrequencyType.Daily => 86400d,
+                FrequencyType.Weekly => 604800d,
+                _ => 0d,
+            };
+
+            // Simple fixed-step series without a named time zone have no missing
+            // wall-clock occurrences at daylight transitions.
+            if (!origin.IsFloating && !origin.IsUtc)
+            {
+                continue;
+            }
+
+            if (seconds > 0 && rule.Count is > 0 and <= MaximumOccurrences
+                && (start - origin.Value).TotalSeconds > seconds * rule.Interval * rule.Count.Value + 172800)
+            {
+                calendar.Events.Remove(entry);
+                continue;
+            }
+
+            // Advance plain weekly masters by whole intervals, keeping one prior
+            // occurrence. Other patterns retain their original semantics and limits.
+            if (rule.Frequency == FrequencyType.Weekly && rule.Count is null && rule.Until is null
+                && !entry.ExceptionDates.GetAllDates().Any() && rule.Interval <= 520000)
+            {
+                var step = 7 * rule.Interval;
+                var days = ((start - origin.Value).Days / step - 1) * step;
+
+                if (days > 0)
+                {
+                    var end = entry.DtEnd;
+                    entry.DtStart = origin.AddDays(days);
+
+                    if (end is not null)
+                    {
+                        entry.DtEnd = end.AddDays(days);
+                    }
+                }
+            }
+        }
     }
 
     private static void ValidateEvaluationRange(Ical.Net.Calendar calendar, DateTime end, CancellationToken token)

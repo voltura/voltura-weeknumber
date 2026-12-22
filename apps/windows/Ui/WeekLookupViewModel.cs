@@ -117,7 +117,7 @@ public sealed class WeekLookupViewModel : INotifyPropertyChanged
                 $"{Format(range.Start)} – {Format(range.End)}"
             )
         );
-        _references = ranges.Select(range => new WeekReference(range.Start, week, range)).ToArray();
+        _references = ranges.Select(range => new WeekReference(range.Start, week, range, year)).ToArray();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
         ErrorText = string.Empty;
     }

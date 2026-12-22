@@ -37,7 +37,9 @@ public sealed class CalendarImportActionTests(WpfTestFixture fixture)
                 action = CalendarImportActions.ImportAsync(owner, dialog: dialog);
             });
             await action;
-            Assert.Equal(Strings.Current["CalendarImportSuccessful"], dialog.Success);
+            Assert.Contains(Strings.Current["CalendarImportSuccessful"], dialog.Success, StringComparison.Ordinal);
+            Assert.Contains("Team", dialog.Success, StringComparison.Ordinal);
+            Assert.Contains(Strings.Current["Snapshot"], dialog.Success, StringComparison.Ordinal);
             Assert.Null(dialog.Error);
 
             var id = Assert.Single(store.Sources).Id;
@@ -47,7 +49,9 @@ public sealed class CalendarImportActionTests(WpfTestFixture fixture)
             dialog.Success = null;
             fixture.Run(() => action = CalendarImportActions.ImportAsync(owner!, id, dialog));
             await action;
-            Assert.Equal(Strings.Current["CalendarImportSuccessful"], dialog.Success);
+            Assert.Contains(Strings.Current["CalendarImportSuccessful"], dialog.Success, StringComparison.Ordinal);
+            Assert.Contains("Team", dialog.Success, StringComparison.Ordinal);
+            Assert.Contains(Strings.Current["Snapshot"], dialog.Success, StringComparison.Ordinal);
             Assert.Equal(id, Assert.Single(store.Sources).Id);
         }
         finally
@@ -121,6 +125,10 @@ public sealed class CalendarImportActionTests(WpfTestFixture fixture)
         internal string? Success { get; set; }
         public string? ChoosePath(Window owner) => path;
         public void ShowError(Window owner, string message) => Error = message;
-        public void ShowSuccess(Window owner, string message) => Success = message;
+        public bool ShowSuccess(Window owner, string message)
+        {
+            Success = message;
+            return false;
+        }
     }
 }

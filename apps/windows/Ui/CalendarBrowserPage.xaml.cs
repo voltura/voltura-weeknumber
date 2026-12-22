@@ -18,12 +18,30 @@ public partial class CalendarBrowserPage : System.Windows.Controls.UserControl
     }
     private CalendarBrowserViewModel Model => (CalendarBrowserViewModel)DataContext;
 
-    public CalendarBrowserPage() => InitializeComponent();
+    private bool _initialMonthShown;
+    public CalendarBrowserPage()
+    {
+        InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            if (!_initialMonthShown && DataContext is CalendarBrowserViewModel { IsYear: true })
+            {
+                _initialMonthShown = true;
+                RevealCurrentMonth();
+            }
+        };
+    }
 
-    private void PageSizeChanged(object sender, SizeChangedEventArgs args) =>
-        MonthColumns = ActualWidth >= 620
-            ? 3
-            : 2;
+    private void PageSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        MonthColumns = ActualWidth >= 710 ? 3 : ActualWidth >= 466 ? 2 : 1;
+        // Put the period on its own row before a month name can break mid-word.
+        var narrow = ActualWidth < 690;
+        Grid.SetRow(PeriodTitle, narrow ? 0 : 1);
+        Grid.SetColumn(PeriodTitle, narrow ? 0 : 1);
+        Grid.SetColumnSpan(PeriodTitle, narrow ? 9 : 1);
+        PeriodTitle.Margin = narrow ? new Thickness(0, 0, 0, 6) : new Thickness(12, 0, 12, 0);
+    }
 
     private void OpenMonthClick(object sender, RoutedEventArgs args)
     {
@@ -54,6 +72,11 @@ public partial class CalendarBrowserPage : System.Windows.Controls.UserControl
     private void TodayClick(object sender, RoutedEventArgs args)
     {
         Model.Today();
+        RevealCurrentMonth();
+    }
+
+    private void RevealCurrentMonth()
+    {
         _ = Dispatcher.InvokeAsync(() =>
         {
             if (Model.IsYear && Model.HasPeriod)

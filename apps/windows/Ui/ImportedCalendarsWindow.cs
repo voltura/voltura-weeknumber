@@ -156,6 +156,16 @@ internal sealed class ImportedCalendarsWindow : Window
                 TextWrapping = TextWrapping.Wrap,
             });
 
+            if (_store.ProjectionFailures.FirstOrDefault(failure => failure.SourceId == source.Id) is { } problem)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = Strings.Current[problem.Error],
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8),
+                });
+            }
+
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
 
             actions.Children.Add(ActionButton("ReplaceCalendar", () => CalendarImportActions.ImportAsync(this, source.Id)));
@@ -175,6 +185,11 @@ internal sealed class ImportedCalendarsWindow : Window
                 ? "AccentBrush"
                 : "BorderBrush");
             _list.Children.Add(border);
+
+            if (source.Id == selected)
+            {
+                _ = Dispatcher.InvokeAsync(() => border.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
         }
 
         foreach (var failure in _store.FailedSources)

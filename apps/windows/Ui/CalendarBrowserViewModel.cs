@@ -58,12 +58,7 @@ internal sealed class CalendarBrowserViewModel : INotifyPropertyChanged
     public string TodayText => Days.Any(day => day.IsToday)
         ? $"{Strings.Current["Today"]}: {_today.ToString("D", Strings.Current.Culture)}"
         : string.Empty;
-    public string ConventionText => Strings.Current[_options.Mode switch
-    {
-        CalendarMode.Iso => "Iso",
-        CalendarMode.Custom => "Custom",
-        _ => "Regional",
-    }];
+    public string ConventionText => Strings.Current.Describe(_options);
     public string YearText => Anchor.Year.ToString(CultureInfo.InvariantCulture);
     public string MonthText => Anchor.ToString("MMMM", Strings.Current.Culture);
     public string PreviousLabel => Strings.Current[$"Previous{Zoom}"];

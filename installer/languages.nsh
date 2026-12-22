@@ -152,3 +152,167 @@
   ".NET 10 Desktop Runtime tidak dapat diinstal. Coba lagi atau gunakan penginstal offline." \
   "Hapus juga pengaturan, log, dan pembaruan yang telah diunduh?" \
   "Memerlukan Windows x64."
+
+!macro VolturaStages Nlf CheckingRuntime DownloadingRuntime VerifyingRuntime InstallingRuntime InstallingApp OpenOffline
+  LangString CheckingRuntime ${LANG_${Nlf}} "${CheckingRuntime}"
+  LangString DownloadingRuntime ${LANG_${Nlf}} "${DownloadingRuntime}"
+  LangString VerifyingRuntime ${LANG_${Nlf}} "${VerifyingRuntime}"
+  LangString InstallingRuntime ${LANG_${Nlf}} "${InstallingRuntime}"
+  LangString InstallingApp ${LANG_${Nlf}} "${InstallingApp}"
+  LangString OpenOffline ${LANG_${Nlf}} "${OpenOffline}"
+!macroend
+
+!insertmacro VolturaStages English \
+  "Checking for the required .NET runtime" \
+  "Downloading .NET 10" \
+  "Verifying Microsoft signature" \
+  "Installing .NET 10 Desktop Runtime" \
+  "Installing Voltura WeekNumber" \
+  "Open the offline installer download page?"
+!insertmacro VolturaStages Swedish \
+  "Kontrollerar om .NET finns" \
+  "Hämtar .NET 10" \
+  "Verifierar Microsofts signatur" \
+  "Installerar .NET 10 Desktop Runtime" \
+  "Installerar Voltura WeekNumber" \
+  "Öppna sidan för att hämta offlineinstallationen?"
+!insertmacro VolturaStages German \
+  ".NET-Laufzeit wird geprüft" \
+  "Download von .NET 10" \
+  "Microsoft-Signatur wird geprüft" \
+  "Installation von .NET 10 Desktop Runtime" \
+  "Installation von Voltura WeekNumber" \
+  "Downloadseite für das Offline-Installationsprogramm öffnen?"
+!insertmacro VolturaStages French \
+  "Vérification du composant .NET requis" \
+  "Téléchargement de .NET 10" \
+  "Vérification de la signature Microsoft" \
+  "Installation de .NET 10 Desktop Runtime" \
+  "Installation de Voltura WeekNumber" \
+  "Ouvrir la page de téléchargement du programme hors ligne ?"
+!insertmacro VolturaStages Danish \
+  "Kontrollerer, om .NET er installeret" \
+  "Henter .NET 10" \
+  "Bekræfter Microsofts signatur" \
+  "Installerer .NET 10 Desktop Runtime" \
+  "Installerer Voltura WeekNumber" \
+  "Åbn downloadsiden for offlineinstallation?"
+!insertmacro VolturaStages Finnish \
+  "Tarkistetaan .NET" \
+  "Ladataan .NET 10" \
+  "Vahvistetaan Microsoftin allekirjoitus" \
+  "Asennetaan .NET 10 Desktop Runtime" \
+  "Asennetaan Voltura WeekNumber" \
+  "Avataanko verkottoman asennusohjelman lataussivu?"
+!insertmacro VolturaStages Icelandic \
+  "Athuga hvort .NET sé til staðar" \
+  "Sæki .NET 10" \
+  "Staðfesti undirskrift Microsoft" \
+  "Set upp .NET 10 Desktop Runtime" \
+  "Set upp Voltura WeekNumber" \
+  "Opna niðurhalssíðu fyrir uppsetningu án nettengingar?"
+!insertmacro VolturaStages Norwegian \
+  "Sjekker om .NET er installert" \
+  "Laster ned .NET 10" \
+  "Bekrefter Microsofts signatur" \
+  "Installerer .NET 10 Desktop Runtime" \
+  "Installerer Voltura WeekNumber" \
+  "Åpne nedlastingssiden for frakoblet installasjon?"
+!insertmacro VolturaStages Polish \
+  "Sprawdzanie wymaganego środowiska .NET" \
+  "Pobieranie .NET 10" \
+  "Weryfikowanie podpisu Microsoft" \
+  "Instalowanie .NET 10 Desktop Runtime" \
+  "Instalowanie Voltura WeekNumber" \
+  "Otworzyć stronę pobierania instalatora offline?"
+!insertmacro VolturaStages Czech \
+  "Kontrola požadovaného prostředí .NET" \
+  "Stahování .NET 10" \
+  "Ověřování podpisu Microsoftu" \
+  "Instalace .NET 10 Desktop Runtime" \
+  "Instalace Voltura WeekNumber" \
+  "Otevřít stránku pro stažení offline instalátoru?"
+!insertmacro VolturaStages Italian \
+  "Controllo di .NET" \
+  "Download di .NET 10" \
+  "Verifica della firma Microsoft" \
+  "Installazione di .NET 10 Desktop Runtime" \
+  "Installazione di Voltura WeekNumber" \
+  "Aprire la pagina di download del programma offline?"
+!insertmacro VolturaStages Spanish \
+  "Comprobando .NET" \
+  "Descargando .NET 10" \
+  "Verificando la firma de Microsoft" \
+  "Instalando .NET 10 Desktop Runtime" \
+  "Instalando Voltura WeekNumber" \
+  "¿Abrir la página de descarga del instalador sin conexión?"
+!insertmacro VolturaStages Cantonese \
+  "檢查所需嘅 .NET" \
+  "下載 .NET 10" \
+  "驗證 Microsoft 簽署" \
+  "安裝 .NET 10 Desktop Runtime" \
+  "安裝 Voltura WeekNumber" \
+  "要開啟離線安裝程式下載頁面嗎？"
+!insertmacro VolturaStages Japanese \
+  "必須の .NET を確認中" \
+  ".NET 10 · ダウンロード中" \
+  "Microsoft の署名を検証中" \
+  ".NET 10 Desktop Runtime · インストール中" \
+  "Voltura WeekNumber · インストール中" \
+  "オフライン版のダウンロードページを開きますか？"
+!insertmacro VolturaStages PortugueseBR \
+  "Verificando o .NET necessário" \
+  "Baixando .NET 10" \
+  "Verificando a assinatura da Microsoft" \
+  "Instalando .NET 10 Desktop Runtime" \
+  "Instalando Voltura WeekNumber" \
+  "Abrir a página de download do instalador offline?"
+!insertmacro VolturaStages SimpChinese \
+  "正在检查所需的 .NET" \
+  "正在下载 .NET 10" \
+  "正在验证 Microsoft 签名" \
+  "正在安装 .NET 10 Desktop Runtime" \
+  "正在安装 Voltura WeekNumber" \
+  "打开离线安装程序下载页面？"
+!insertmacro VolturaStages TradChinese \
+  "正在檢查所需的 .NET" \
+  "正在下載 .NET 10" \
+  "正在驗證 Microsoft 簽章" \
+  "正在安裝 .NET 10 Desktop Runtime" \
+  "正在安裝 Voltura WeekNumber" \
+  "要開啟離線安裝程式下載頁面嗎？"
+!insertmacro VolturaStages Dutch \
+  "Vereiste .NET-runtime controleren" \
+  "Downloaden van .NET 10" \
+  "Handtekening van Microsoft verifiëren" \
+  "Installatie van .NET 10 Desktop Runtime" \
+  "Installatie van Voltura WeekNumber" \
+  "De downloadpagina voor het offline-installatieprogramma openen?"
+!insertmacro VolturaStages Korean \
+  "필수 .NET 확인 중" \
+  ".NET 10 · 다운로드 중" \
+  "Microsoft 서명 확인 중" \
+  ".NET 10 Desktop Runtime · 설치 중" \
+  "Voltura WeekNumber · 설치 중" \
+  "오프라인 설치 프로그램 다운로드 페이지를 여시겠습니까?"
+!insertmacro VolturaStages Russian \
+  "Проверка наличия .NET" \
+  "Загрузка .NET 10" \
+  "Проверка подписи Microsoft" \
+  "Установка .NET 10 Desktop Runtime" \
+  "Установка Voltura WeekNumber" \
+  "Открыть страницу загрузки автономного установщика?"
+!insertmacro VolturaStages Turkish \
+  "Gerekli .NET sürümü denetleniyor" \
+  ".NET 10 · İndiriliyor" \
+  "Microsoft imzası doğrulanıyor" \
+  ".NET 10 Desktop Runtime · Yükleniyor" \
+  "Voltura WeekNumber · Yükleniyor" \
+  "Çevrimdışı yükleyici indirme sayfası açılsın mı?"
+!insertmacro VolturaStages Indonesian \
+  "Memeriksa .NET yang diperlukan" \
+  "Mengunduh .NET 10" \
+  "Memverifikasi tanda tangan Microsoft" \
+  "Memasang .NET 10 Desktop Runtime" \
+  "Memasang Voltura WeekNumber" \
+  "Buka halaman unduhan pemasang offline?"

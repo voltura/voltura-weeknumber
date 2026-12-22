@@ -21,6 +21,15 @@ public partial class WeekCopyControl : System.Windows.Controls.UserControl
         FormatsButton.ContextMenu.IsOpen = true;
     }
 
-    private void FormatClick(object sender, RoutedEventArgs args) =>
-        CopyRequested?.Invoke(Enum.Parse<WeekReferenceFormat>((string)((MenuItem)sender).Tag));
+    private void FormatsOpened(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is CalendarViewModel main)
+        {
+            WeekMenu.Fill((ContextMenu)sender, main.CopyText, format => CopyRequested?.Invoke(format));
+        }
+        else if (DataContext is WeekLookupViewModel lookup)
+        {
+            WeekMenu.Fill((ContextMenu)sender, lookup.CopyText, format => CopyRequested?.Invoke(format));
+        }
+    }
 }

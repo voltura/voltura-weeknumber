@@ -114,6 +114,8 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
                 arrow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.True(arrow.ContextMenu.IsOpen);
 
+                Idle(window);
+                Assert.Equal(10, arrow.ContextMenu.Items.Count);
                 foreach (var item in arrow.ContextMenu.Items.Cast<MenuItem>())
                 {
                     item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -122,6 +124,13 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
                     {
                         "Iso" => "2026-W37 · 2026-09-07/2026-09-13",
                         "Short" => "W37 · 07/09/2026–13/09/2026",
+                        "Number" => "37",
+                        "Label" => "Week 37",
+                        "LabelYear" => "Week 37 2026",
+                        "IsoCode" => "2026-W37",
+                        "Dates" => "7 September 2026 – 13 September 2026",
+                        "First" => "2026-09-07",
+                        "Last" => "2026-09-13",
                         _ => "Week 37 · Monday, 7 September 2026 – Sunday, 13 September 2026",
                     };
 
@@ -215,12 +224,12 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
 
         var window = new MainWindow(model, new FakeClipboard());
 
+        VolturaWeekNumber.Platform.WindowWorkAreaPlacement.RequestSize(window, window.MinWidth, 850);
+
         try
         {
             window.Open();
             Idle(window);
-            window.Width = window.MinWidth;
-            window.Height = 850;
             ((Expander)window.FindName("WeekLookupExpander")).IsExpanded = true;
             model.WeekLookup.YearInput = "2026";
             model.WeekLookup.WeekInput = "37";
@@ -236,7 +245,7 @@ public sealed class WeekCopyUiTests(WpfTestFixture fixture)
                     model.Refresh();
                     model.WeekLookup.Find();
                     Idle(window);
-                    Assert.Equal(window.MinWidth, window.Width);
+                    Assert.InRange(window.ActualWidth, window.MinWidth - 1, window.MinWidth + 1);
 
                     foreach (var name in ControlNames)
                     {

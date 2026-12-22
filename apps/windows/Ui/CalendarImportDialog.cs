@@ -6,7 +6,7 @@ internal interface ICalendarImportDialog
 {
     string? ChoosePath(Window owner);
     void ShowError(Window owner, string message);
-    void ShowSuccess(Window owner, string message);
+    bool ShowSuccess(Window owner, string message);
 }
 
 internal sealed class CalendarImportDialog : ICalendarImportDialog
@@ -21,5 +21,14 @@ internal sealed class CalendarImportDialog : ICalendarImportDialog
     }
 
     public void ShowError(Window owner, string message) => CalendarMessageWindow.ShowMessage(owner, message);
-    public void ShowSuccess(Window owner, string message) => CalendarMessageWindow.ShowMessage(owner, message);
+    public bool ShowSuccess(Window owner, string message)
+    {
+        var dialog = new CalendarMessageWindow(message, manage: owner is not ImportedCalendarsWindow)
+        {
+            Owner = owner,
+            Topmost = owner.Topmost,
+        };
+
+        return dialog.ShowDialog() == true;
+    }
 }

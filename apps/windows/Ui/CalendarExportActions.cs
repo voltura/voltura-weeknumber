@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using VolturaWeekNumber.Features.Calendar;
 using CalendarMode = VolturaWeekNumber.Features.Calendar.CalendarMode;
 
@@ -18,8 +19,11 @@ public static class CalendarExportActions
     {
         if (sender is FrameworkElement element)
         {
+            element.ContextMenuOpening -= OpenMenu;
+            element.KeyDown -= CopyShortcut;
             element.ContextMenu = new ContextMenu();
             element.ContextMenuOpening += OpenMenu;
+            element.KeyDown += CopyShortcut;
         }
     }
 
@@ -73,6 +77,65 @@ public static class CalendarExportActions
         return requests;
     }
 
+    private static WeekReference[] References(object target, CalendarOptions options)
+    {
+        if (target is CalendarDayItem { Date: { } date })
+        {
+            return [WeekReference.ForDate(date, options)];
+        }
+
+        if (target is CalendarWeekItem row)
+        {
+            return row.Week.Days.OfType<DateOnly>().Select(day => WeekReference.ForDate(day, options))
+                .DistinctBy(item => item.Number).ToArray();
+        }
+
+        return [];
+    }
+
+    private static string FormatReferences(WeekReference[] references, WeekReferenceFormat format)
+    {
+        var strings = Strings.Current;
+        // A regional row can have two labels. ISO conversion uses its first day,
+        // just like the reverse lookup. A clicked day always uses that exact date.
+        var text = WeekReferenceFormatter.Format(
+            format is WeekReferenceFormat.Iso or WeekReferenceFormat.IsoCode ? references.Take(1) : references,
+            format, strings.Culture, strings["WeekNumberFormat"]);
+
+        return format is WeekReferenceFormat.Number or WeekReferenceFormat.Label or WeekReferenceFormat.LabelYear
+            ? text.Replace(Environment.NewLine, " / ", StringComparison.Ordinal) : text;
+    }
+
+    private static void Copy(Window owner, string text)
+    {
+        if (owner is MainWindow main)
+        {
+            main.CopyWeek(text);
+        }
+        else if (owner is TrayCalendarWindow tray)
+        {
+            tray.CopyWeek(text);
+        }
+    }
+
+    private static void CopyShortcut(object sender, KeyEventArgs args)
+    {
+        if (args.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control || sender is not FrameworkElement element)
+        {
+            return;
+        }
+
+        var owner = Window.GetWindow(element);
+        var model = (owner as TrayCalendarWindow)?.Model.Month
+            ?? Ancestors(element).OfType<CalendarBrowserPage>().FirstOrDefault()?.DataContext as CalendarBrowserViewModel;
+
+        if (owner is not null && model is not null && References(element.DataContext, model.Options) is { Length: > 0 } references)
+        {
+            Copy(owner, FormatReferences(references, WeekReferenceFormat.Localized));
+            args.Handled = true;
+        }
+    }
+
     private static void OpenMenu(object sender, ContextMenuEventArgs args)
     {
         args.Handled = true;
@@ -106,6 +169,14 @@ public static class CalendarExportActions
         menu.Style = (Style)Application.Current.FindResource("ThemedContextMenu");
 
         menu.Items.Clear();
+
+        if (References(element.DataContext, model.Options) is { Length: > 0 } references)
+        {
+            string Format(WeekReferenceFormat format) => FormatReferences(references, format);
+
+            WeekMenu.Fill(menu, Format, format => Copy(owner, Format(format)));
+            menu.Items.Add(new Separator());
+        }
 
         foreach (var request in requests)
         {

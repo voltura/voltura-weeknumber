@@ -9,11 +9,7 @@
     <Button x:Name="FormatsButton" Width="40" Margin="4,0,0,0" Padding="8" Click="FormatsClick" AutomationProperties.Name="{Binding [CopyFormats], Source={x:Static ui:Strings.Current}}" ToolTip="{Binding [CopyFormats], Source={x:Static ui:Strings.Current}}">
       <TextBlock Text="&#xE70D;" Style="{StaticResource ButtonGlyph}"/>
       <Button.ContextMenu>
-        <ContextMenu Style="{StaticResource ThemedContextMenu}">
-          <MenuItem Style="{StaticResource ThemedMenuItem}" Header="{Binding [CopyIso], Source={x:Static ui:Strings.Current}}" Tag="Iso" Click="FormatClick"/>
-          <MenuItem Style="{StaticResource ThemedMenuItem}" Header="{Binding [CopyShort], Source={x:Static ui:Strings.Current}}" Tag="Short" Click="FormatClick"/>
-          <MenuItem Style="{StaticResource ThemedMenuItem}" Header="{Binding [CopyLocalized], Source={x:Static ui:Strings.Current}}" Tag="Localized" Click="FormatClick"/>
-        </ContextMenu>
+        <ContextMenu Style="{StaticResource ThemedContextMenu}" Opened="FormatsOpened"/>
       </Button.ContextMenu>
     </Button>
   </StackPanel>

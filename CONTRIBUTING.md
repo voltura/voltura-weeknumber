@@ -13,7 +13,7 @@ Keep calendar rules independent of the UI language, preserve local settings, and
 
 ## Build and run
 
-Use Windows, the .NET 10 SDK selected by `global.json` (10.0.400 with patch roll-forward), and PowerShell 7.6. Installer packaging also requires NSIS available at the path used by `scripts/package.ps1`.
+Use Windows, the .NET 10 SDK selected by `global.json` (10.0.405 with patch roll-forward), and PowerShell 7.6. Installer packaging also requires NSIS available at the path used by `scripts/package.ps1`.
 
 ```powershell
 git clone https://github.com/voltura/voltura-weeknumber.git

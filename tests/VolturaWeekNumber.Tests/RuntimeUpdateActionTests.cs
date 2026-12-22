@@ -44,6 +44,7 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
             await start;
             fixture.Run(() =>
             {
+                Assert.False(runtime!.IsWindowCreated);
                 // Open before enabling the test updater for manual-button scenarios.
 
                 if (!aboutEntry)
@@ -106,9 +107,26 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
             // The background scheduler uses this same service entrypoint.
             await Field<UpdateService>(runtime!, "_updates").CheckAsync();
             Assert.Equal(1, handler.Requests);
-            handler.Release.TrySetResult();
+            fixture.Run(() =>
+            {
+                runtime!.Window.Open(MainPage.Preferences);
+                runtime.Model.Editor.Theme = "dark";
+                Press(runtime, "DiscardChangesButton");
+                Assert.False(runtime.Model.Editor.HasChanges);
+                runtime.Model.Editor.Theme = "light";
+                Press(runtime, "SaveChangesButton");
+            });
             Assert.True(await actions!.WaitAsync(TimeSpan.FromSeconds(10), token));
             actions.Release();
+            Assert.Equal("light", (await SettingsStore.ReadAsync(Path.Combine(root, "settings.json"))).Theme);
+            fixture.Run(() =>
+            {
+                Assert.False(runtime!.Model.Editor.HasChanges);
+                Assert.False(checkbox!.IsEnabled);
+                runtime.Window.Open(MainPage.About);
+            });
+            handler.Release.TrySetResult();
+            await runtime!.UpdateCheck.WaitAsync(TimeSpan.FromSeconds(10), token);
             FlushUi();
             fixture.Run(() =>
             {
@@ -205,8 +223,6 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
                 Set("_full", false);
             });
 
-            var actions = Field<SemaphoreSlim>(runtime!, "_actions");
-
             for (var visit = 1; visit <= 2; visit++)
             {
                 fixture.Run(() =>
@@ -214,8 +230,7 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
                     runtime!.Window.Open(MainPage.WeekNumber);
                     runtime.Window.Open(MainPage.About);
                 });
-                Assert.True(await actions.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-                actions.Release();
+                await runtime!.UpdateCheck.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
                 FlushUi();
                 fixture.Run(() =>
                 {
@@ -368,6 +383,14 @@ public sealed class RuntimeUpdateActionTests(WpfTestFixture fixture)
                 .GetType()
                 .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(instance)!;
+
+    private static void Press(AppRuntime runtime, string name)
+    {
+        var button = (System.Windows.Controls.Button)runtime.Window.FindName(name);
+
+        Assert.True(button.IsEnabled);
+        button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    }
 
     private sealed class DelayedReleaseHandler(bool fail) : HttpMessageHandler
     {

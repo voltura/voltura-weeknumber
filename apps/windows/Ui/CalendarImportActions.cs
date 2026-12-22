@@ -26,6 +26,8 @@ internal static class CalendarImportActions
         {
             if (dialog.ChoosePath(owner) is { } path)
             {
+                ImportedCalendar imported;
+
                 using (store.BeginOperation())
                 {
                     if (CalendarUrlImport.TryGetUri(path, out var uri))
@@ -38,7 +40,7 @@ internal static class CalendarImportActions
                         {
                             var download = await CalendarUrlImport.DownloadAsync(uri!, token: store.ShutdownToken);
 
-                            await store.ImportContentAsync(download.Content, download.FileName, replace);
+                            imported = await store.ImportContentAsync(download.Content, download.FileName, replace);
                         }
                         finally
                         {
@@ -47,13 +49,21 @@ internal static class CalendarImportActions
                     }
                     else
                     {
-                        await store.ImportAsync(path, replace);
+                        imported = await store.ImportAsync(path, replace);
                     }
                 }
 
                 if (!store.IsStopping)
                 {
-                    dialog.ShowSuccess(owner, Strings.Current["CalendarImportSuccessful"]);
+                    var strings = Strings.Current;
+                    var count = string.Format(strings.Culture, strings["CalendarEventCount"], imported.EventCount);
+                    var name = imported.Name.Length > 90 ? imported.Name[..90] + "…" : imported.Name;
+                    var message = $"{strings["CalendarImportSuccessful"]}\n\n{name} · {count}\n{strings["Snapshot"]}";
+
+                    if (dialog.ShowSuccess(owner, message))
+                    {
+                        await ManageAsync(owner, imported.Id);
+                    }
                 }
             }
         }

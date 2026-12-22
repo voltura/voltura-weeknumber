@@ -67,6 +67,7 @@ try
             -c Release `
             -r win-x64 --self-contained ($variant -eq 'full').ToString().ToLowerInvariant() `
             -o $payload `
+            -p:RestoreLockedMode=true `
             -p:DebugType=None `
             -p:DebugSymbols=false
 

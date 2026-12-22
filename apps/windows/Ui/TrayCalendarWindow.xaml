@@ -11,6 +11,7 @@
           <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}"/><Setter TargetName="Chrome" Property="BorderThickness" Value="2"/></Trigger>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
@@ -66,7 +67,7 @@
   </Window.Resources>
   <Border x:Name="WindowBorder" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="16">
     <Grid>
-      <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/><RowDefinition Height="48"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="48"/></Grid.RowDefinitions>
       <Grid x:Name="CalendarHeader" Background="Transparent">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
         <Button x:Name="HeadingButton" Style="{StaticResource CalendarHeading}" Width="Auto" HorizontalAlignment="Left" Margin="0,0,12,0" HorizontalContentAlignment="Left" FontSize="19" FontWeight="SemiBold" Content="{Binding Heading}" Click="HeadingClick" Visibility="{Binding CanZoomOut, Converter={StaticResource VisibleIf}}" AutomationProperties.Name="{Binding Heading}"/>
@@ -116,11 +117,11 @@
           </StackPanel>
         </Button></DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
-      <ToggleButton x:Name="CalendarPin" Grid.Row="2" HorizontalAlignment="Left" Style="{StaticResource HeaderPinToggle}" ToolTip="{Binding [PinCalendar], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [PinCalendar], Source={x:Static ui:Strings.Current}}">
+      <ToggleButton x:Name="CalendarPin" Grid.Row="3" HorizontalAlignment="Left" Style="{StaticResource HeaderPinToggle}" ToolTip="{Binding [PinCalendar], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [PinCalendar], Source={x:Static ui:Strings.Current}}">
         <TextBlock Text="&#xE718;" Style="{StaticResource ButtonGlyph}" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"><TextBlock.RenderTransform><TranslateTransform Y="-1"/></TextBlock.RenderTransform></TextBlock>
       </ToggleButton>
-      <Button x:Name="OpenMainButton" Grid.Row="2" HorizontalAlignment="Left" Margin="48,0,0,0" Width="40" Height="40" Padding="0" Click="OpenMainClick" ToolTip="{Binding [OpenMainWindow], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [OpenMainWindow], Source={x:Static ui:Strings.Current}}"><TextBlock Text="&#xE8A7;" Style="{StaticResource ButtonGlyph}"/></Button>
-      <ui:SpacingStackPanel Grid.Row="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+      <Button x:Name="OpenMainButton" Grid.Row="3" HorizontalAlignment="Left" Margin="48,0,0,0" Width="40" Height="40" Padding="0" Click="OpenMainClick" ToolTip="{Binding [OpenMainWindow], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [OpenMainWindow], Source={x:Static ui:Strings.Current}}"><TextBlock Text="&#xE8A7;" Style="{StaticResource ButtonGlyph}"/></Button>
+      <ui:SpacingStackPanel Grid.Row="3" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
         <Button x:Name="CalendarsButton" Width="40" Padding="0" Click="ManageCalendarsClick" ToolTip="{Binding [ImportedCalendars], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [ImportedCalendars], Source={x:Static ui:Strings.Current}}"><TextBlock Text="&#xE787;" Style="{StaticResource ButtonGlyph}"/></Button>
         <Button x:Name="ImportButton" Width="40" Padding="0" Click="ImportClick" ToolTip="{Binding [ImportCalendar], Source={x:Static ui:Strings.Current}}" AutomationProperties.Name="{Binding [ImportCalendar], Source={x:Static ui:Strings.Current}}"><TextBlock Text="&#xE8B5;" Style="{StaticResource ButtonGlyph}"/></Button>
         <Button x:Name="ExportButton" Width="40" Padding="0" Click="ExportClick" Visibility="{Binding CanExport, Converter={StaticResource VisibleIf}}" ToolTip="{Binding ExportLabel}" AutomationProperties.Name="{Binding ExportLabel}"><TextBlock Text="&#xEDE1;" Style="{StaticResource ButtonGlyph}"/></Button>
@@ -128,7 +129,8 @@
           <ui:SpacingStackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="&#xE8D1;" Style="{StaticResource ButtonGlyph}"/><TextBlock Text="{Binding [Today], Source={x:Static ui:Strings.Current}}"/></ui:SpacingStackPanel>
         </Button>
       </ui:SpacingStackPanel>
-      <TextBlock x:Name="EventError" Grid.Row="1" VerticalAlignment="Bottom" TextWrapping="Wrap" FontSize="11" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" Background="{DynamicResource WindowBrush}"/>
+      <TextBlock x:Name="CopyStatus" Grid.Row="1" Padding="8,4" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="{DynamicResource SurfaceBrush}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" IsHitTestVisible="False"/>
+      <TextBlock x:Name="EventError" Grid.Row="2" VerticalAlignment="Bottom" MaxHeight="36" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" FontSize="11" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" Background="{DynamicResource WindowBrush}"/>
     </Grid>
   </Border>
 </Window>

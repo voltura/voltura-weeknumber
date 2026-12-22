@@ -17,10 +17,45 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     private string _weekOffsetErrorText = string.Empty;
     private (int Week, IconAppearance Appearance)? _previewKey;
     private WeekReference? _reference;
-    public bool CanCopyWeek => _reference is not null;
+    private bool _explicitIso;
+    private bool _editing;
+    internal CalendarOptions Options => _settings.Calendar;
+    public string RangeText { get; private set; } = "";
+    public string InputHint { get; private set; } = "";
+    public bool CanCopyWeek => !_editing && _reference is not null;
+    public string InputError { get; private set; } = "";
+
+    internal void BeginInput()
+    {
+        _editing = true;
+        InputError = "";
+        Status = "";
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InputError)));
+    }
+
+    internal void ResolveInput(WeekInput? input)
+    {
+        _editing = false;
+        _explicitIso = input?.Iso == true;
+        _date = input is { AmbiguousYear: null } ? input.Date.ToDateTime(TimeOnly.MinValue) : null;
+        _followingToday = false;
+        InputError = input is null
+            ? string.Format(Strings.Current.Culture, Strings.Current["InvalidDateOrWeek"], CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern)
+            : "";
+        WeekOffsetErrorText = "";
+        Refresh();
+    }
+
+    private void ResetInput()
+    {
+        _editing = false;
+        _explicitIso = false;
+        InputError = "";
+    }
 
     internal string CopyText(WeekReferenceFormat format) => WeekReferenceFormatter.Format(
-        _reference is { } reference
+        !_editing && _reference is { } reference
             ? [reference]
             : [],
         format, Strings.Current.Culture, Strings.Current["WeekNumberFormat"]);
@@ -41,6 +76,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
                 return;
             }
 
+            ResetInput();
             _date = value?.Date;
             _followingToday = false;
             WeekOffsetErrorText = string.Empty;
@@ -98,6 +134,11 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     // AppRuntime refreshes the calendar and tray together after applying settings.
     public void Apply(AppSettings settings)
     {
+        if (_settings.Calendar != settings.Calendar)
+        {
+            _explicitIso = false;
+        }
+
         _settings = settings;
         Editor.Load(settings);
         Editor.RefreshLabels();
@@ -110,6 +151,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
 
     public void Today()
     {
+        ResetInput();
         _followingToday = true;
         WeekOffsetErrorText = string.Empty;
         Refresh();
@@ -132,6 +174,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
 
         if (weeks == 0)
         {
+            ResetInput();
             _followingToday = true;
             WeekOffsetErrorText = string.Empty;
             Refresh(today);
@@ -148,6 +191,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
             return;
         }
 
+        ResetInput();
         _date = DateOnly.FromDayNumber((int)dayNumber).ToDateTime(TimeOnly.MinValue);
         _followingToday = false;
         WeekOffsetErrorText = string.Empty;
@@ -170,14 +214,10 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
 
         WeekYearText = string.Empty;
         _reference = null;
-        ConventionText = strings[
-            _settings.Calendar.Mode switch
-            {
-                CalendarMode.Iso => "Iso",
-                CalendarMode.Custom => "Custom",
-                _ => "Regional",
-            }
-        ];
+        InputHint = $"{CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern}  ·  {today.Year:D4}-W03  ·  +6";
+        RangeText = "";
+        var options = _explicitIso ? new CalendarOptions(CalendarMode.Iso) : _settings.Calendar;
+        ConventionText = strings.Describe(options);
 
         if (_date is { } date)
         {
@@ -185,18 +225,28 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
             {
                 var result = WeekCalculator.Calculate(
                     DateOnly.FromDateTime(date),
-                    _settings.Calendar,
+                    options,
                     CultureInfo.CurrentCulture
                 );
 
                 WeekText = strings.WeekNumber(result.Number);
-                _reference = new(DateOnly.FromDateTime(date), result.Number,
-                    WeekReferenceFormatter.RangeFromStart(result.WeekStart));
+                _reference = WeekReference.ForDate(DateOnly.FromDateTime(date), options);
+                RangeText = strings.FormatRange(_reference.Range);
                 DateText = date.ToString("D", strings.Culture);
                 WeekYearText =
                     result.IsoYear is { } year && year != date.Year
                         ? $"{strings["IsoYear"]}: {year}"
                         : string.Empty;
+
+                if (result.IsoYear is null && _reference.Range.Start.Year != _reference.Range.End.Year)
+                {
+                    var numbers = CalendarPeriod.Weeks(_reference.Range.Start, _reference.Range.End,
+                        options, CultureInfo.CurrentCulture)[0].Numbers;
+                    if (numbers.Count > 1)
+                    {
+                        WeekYearText = string.Join(" / ", numbers.Select(number => strings.WeekNumber(number)));
+                    }
+                }
 
                 var appearance = IconAppearance.Resolve(
                     _settings,
@@ -214,7 +264,9 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
             catch (ArgumentOutOfRangeException)
             {
                 WeekText = "—";
-                DateText = strings["Invalid"];
+                DateText = strings["CalendarUnavailable"];
+                _reference = null;
+                RangeText = "";
                 Preview = null;
             }
         }
@@ -241,6 +293,8 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
             return;
         }
 
+        _editing = false;
+        InputError = "";
         _date = date.AddDays(direction * 7);
         _followingToday = false;
         WeekOffsetErrorText = string.Empty;

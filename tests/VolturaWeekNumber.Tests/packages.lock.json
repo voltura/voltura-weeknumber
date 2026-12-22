@@ -100,8 +100,8 @@
       },
       "NodaTime": {
         "type": "Transitive",
-        "resolved": "3.2.2",
-        "contentHash": "dmju5W0UYC3QP/UJM0juKAZkH0HSDMp0gH91A0+mT9M0kgyM2Jm67hUZPl/WRQLq8Lijjqmdk8kyAViWFWM7dA=="
+        "resolved": "3.3.7",
+        "contentHash": "4Rc3zup1sZqtlcgkWZOsjoVbhm+RkDvxrFDJfIxi7nr32ZgzVW+zCTBr827+KG/4r5owpchUjqx8tO4K2ZtpOw=="
       },
       "System.Security.AccessControl": {
         "type": "Transitive",
@@ -179,7 +179,8 @@
       "volturaweeknumber": {
         "type": "Project",
         "dependencies": {
-          "Ical.Net": "[5.2.4, )"
+          "Ical.Net": "[5.2.4, )",
+          "NodaTime": "[3.3.7, )"
         }
       }
     }

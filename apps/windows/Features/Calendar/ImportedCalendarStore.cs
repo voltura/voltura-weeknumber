@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace VolturaWeekNumber.Features.Calendar;
 
-internal sealed record FailedCalendarImport(string FileName, string Error);
+internal sealed record FailedCalendarImport(string FileName, string Error, Guid? SourceId = null);
 
 internal sealed partial class ImportedCalendarStore(string directory) : IDisposable, IAsyncDisposable
 {
@@ -12,7 +12,13 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
     private readonly SemaphoreSlim _queryGate = new(1, 1);
     private readonly string _directory = Path.Combine(directory, "Calendars");
     private bool _loaded;
-    internal IReadOnlyList<ImportedCalendar> Sources { get; private set; } = [];
+    private volatile CalendarSnapshot _snapshot = new([]);
+    internal IReadOnlyList<ImportedCalendar> Sources
+    {
+        get => _snapshot.Sources;
+        private set => _snapshot = new CalendarSnapshot(value);
+    }
+    internal IReadOnlyList<FailedCalendarImport> ProjectionFailures => _snapshot.Failures;
     internal IReadOnlyList<FailedCalendarImport> FailedSources { get; private set; } = [];
     internal event Action? Changed;
 
@@ -86,14 +92,14 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
             }
         }
 
-        return (sources.ToArray(), failures.ToArray());
+        return (sources.OrderBy(item => item.ImportedAt).ThenBy(item => item.Id).ToArray(), failures.ToArray());
     }
 
-    internal async Task ImportAsync(string path, Guid? replace = null)
+    internal async Task<ImportedCalendar> ImportAsync(string path, Guid? replace = null)
     {
         using var operation = BeginOperation();
 
-        await Task.Run(async () =>
+        return await Task.Run(async () =>
         {
             await LoadAsync().ConfigureAwait(false);
 
@@ -107,11 +113,11 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
             using var reader = new StreamReader(input, new UTF8Encoding(false, true), true);
             var content = await reader.ReadToEndAsync(ShutdownToken).ConfigureAwait(false);
 
-            await ImportContentAsync(content, path, replace).ConfigureAwait(false);
+            return await ImportContentAsync(content, path, replace).ConfigureAwait(false);
         }, ShutdownToken).ConfigureAwait(false);
     }
 
-    internal async Task ImportContentAsync(string content, string fileName, Guid? replace = null)
+    internal async Task<ImportedCalendar> ImportContentAsync(string content, string fileName, Guid? replace = null)
     {
         using var operation = BeginOperation();
 
@@ -140,12 +146,17 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
 
             ValidateStoredTextSize(Sources, source.Content, replace);
 
+            var proposed = Sources.Where(item => item.Id != source.Id).Append(source)
+                .OrderBy(item => item.ImportedAt).ThenBy(item => item.Id).ToArray();
+
             await Task.Run(() =>
             {
+                ValidateProjection(proposed, source.Id);
+                ShutdownToken.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(_directory);
                 CalendarExport.Save(Path.Combine(_directory, source.Id + ".json"), JsonSerializer.Serialize(source));
             }, ShutdownToken).ConfigureAwait(false);
-            Sources = Sources.Where(item => item.Id != source.Id).Append(source).ToArray();
+            Sources = proposed;
         }
         finally
         {
@@ -153,6 +164,7 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
         }
 
         Changed?.Invoke();
+        return source;
     }
 
     private static void ValidateStoredTextSize(IEnumerable<ImportedCalendar> sources, string content, Guid? replace = null)
@@ -185,28 +197,6 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
         }
 
         Changed?.Invoke();
-    }
-
-    internal async Task<IReadOnlyList<ImportedOccurrence>> QueryAsync(DateOnly first, DateOnly last, CancellationToken token)
-    {
-        using var operation = BeginOperation();
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, ShutdownToken);
-
-        await _queryGate.WaitAsync(cancellation.Token).ConfigureAwait(false);
-
-        try
-        {
-            await LoadAsync().ConfigureAwait(false);
-
-            var snapshot = Sources;
-            var zone = TimeZoneInfo.Local;
-
-            return await Task.Run(() => CalendarImport.Query(snapshot, first, last, zone, cancellation.Token), cancellation.Token).ConfigureAwait(false);
-        }
-        finally
-        {
-            _queryGate.Release();
-        }
     }
 
     internal async Task RemoveFailedAsync(string fileName)

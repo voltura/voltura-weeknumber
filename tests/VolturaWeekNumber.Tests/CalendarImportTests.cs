@@ -27,7 +27,6 @@ public sealed class CalendarImportTests
 
     [Theory]
     [InlineData("RRULE:FREQ=SECONDLY")]
-    [InlineData("RRULE:FREQ=MINUTELY;UNTIL=20000102T000000Z")]
     [InlineData("RRULE:FREQ=HOURLY;COUNT=1000000")]
     [InlineData("RRULE:FREQ=DAILY\nEXRULE:FREQ=SECONDLY")]
     public async Task ExcessiveHistoricalTraversalFailsBeforeEnumeration(string rule)

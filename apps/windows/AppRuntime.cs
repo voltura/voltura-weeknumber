@@ -13,7 +13,7 @@ using VolturaWeekNumber.Ui;
 
 namespace VolturaWeekNumber;
 
-internal sealed class AppRuntime : IAsyncDisposable
+internal sealed partial class AppRuntime : IAsyncDisposable
 {
     private readonly AppPaths _paths;
     private readonly bool _traceDpi;
@@ -34,8 +34,14 @@ internal sealed class AppRuntime : IAsyncDisposable
     private int _refreshPending;
     private bool _updateReadyAnnounced;
     private string? _calendarIdentity;
-    public CalendarViewModel Model { get; } = new();
-    public MainWindow Window { get; }
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private MainWindow? _window;
+    private CalendarViewModel? _model;
+    private readonly SettingsCommitter _committer;
+    public CalendarViewModel Model => _model ??= CreateModel();
+    public MainWindow Window => _window ??= CreateWindow();
+    internal bool IsWindowCreated => _window is not null;
+    internal Task UpdateCheck { get; private set; } = Task.CompletedTask;
     internal bool IsPerMonitorV2 => _tray.IsPerMonitorV2;
     internal uint CurrentDpi => _tray.CurrentDpi;
     internal int IconRenderCount => _tray.RenderCount;
@@ -49,22 +55,14 @@ internal sealed class AppRuntime : IAsyncDisposable
         _log = new ApplicationLog(paths.Data);
         _updates = new UpdateService(paths, log: _log);
         _clipboard = clipboard ?? new ClipboardWriter();
-        Window = new MainWindow(Model, _clipboard);
-        Window.SetValue(CalendarImportActions.StoreProperty, _calendars);
-
-        if (_traceDpi)
-        {
-            Window.Title += " · DPI test";
-            WindowDpiDiagnostics.Attach(Window, message => _log.Record(message));
-        }
-
         _tray = new NativeTray(
             promoteVisibility: !paths.Isolated,
             hotKeyApi: paths.Isolated
                 ? new InMemoryHotKeyApi()
                 : null
         );
-        _midnight = new DispatcherTimer(DispatcherPriority.Background, Window.Dispatcher);
+        _committer = new SettingsCommitter(_settings, _tray, paths.Isolated);
+        _midnight = new DispatcherTimer(DispatcherPriority.Background, _dispatcher);
         _midnight.Tick += OnMidnight;
         _tray.OpenRequested += Open;
         _tray.CopyCurrentWeekRequested += CopyCurrentWeek;
@@ -75,14 +73,40 @@ internal sealed class AppRuntime : IAsyncDisposable
         _tray.DisplayChanged += QueueRefresh;
         _tray.NotificationClicked += NotificationClicked;
         _tray.ActivationRequested += ActivateShortcut;
-        Window.ActionRequested += ActionRequested;
-        Window.ShortcutAssignmentRequested += AssignShortcut;
-        Window.HiddenToTray += OnHidden;
         _updates.Changed += UpdateChanged;
         SystemEvents.TimeChanged += OnTimeChanged;
         SystemEvents.PowerModeChanged += OnPowerChanged;
         SystemEvents.UserPreferenceChanged += OnPreferencesChanged;
         SystemEvents.DisplaySettingsChanged += OnTimeChanged;
+    }
+
+    private CalendarViewModel CreateModel()
+    {
+        var model = new CalendarViewModel();
+
+        model.Apply(_settings.Current);
+        model.Refresh();
+        return model;
+    }
+
+    private MainWindow CreateWindow()
+    {
+        var window = new MainWindow(Model, _clipboard);
+
+        window.SetValue(CalendarImportActions.StoreProperty, _calendars);
+        window.ApplyAlwaysOnTop(_settings.Current.AlwaysOnTop);
+        window.UpdateState(_updates.State, _updates.Eligible);
+        window.ActionRequested += ActionRequested;
+        window.ShortcutAssignmentRequested += AssignShortcut;
+        window.HiddenToTray += OnHidden;
+
+        if (_traceDpi)
+        {
+            window.Title += " · DPI test";
+            WindowDpiDiagnostics.Attach(window, message => _log.Record(message));
+        }
+
+        return window;
     }
 
     public async Task StartAsync(bool hidden)
@@ -100,7 +124,6 @@ internal sealed class AppRuntime : IAsyncDisposable
             )
         {
             _settingsDamaged = true;
-            Model.Status = Strings.Current["SettingsRecovery"];
         }
 
         ApplySettings();
@@ -129,11 +152,13 @@ internal sealed class AppRuntime : IAsyncDisposable
         _log.Record("Started");
     }
 
-    public void Open()
+    public void Open() => OpenPage(MainPage.WeekNumber);
+
+    private void OpenPage(MainPage page, bool checkUpdates = true)
     {
         if (!_shuttingDown)
         {
-            Window.Open();
+            Window.Open(page, checkUpdates);
         }
     }
 
@@ -167,7 +192,7 @@ internal sealed class AppRuntime : IAsyncDisposable
 
     private TrayCalendarWindow CreateCalendarFlyout()
     {
-        var flyout = new TrayCalendarWindow();
+        var flyout = new TrayCalendarWindow { ClipboardWriter = _clipboard };
 
         flyout.SetImportStore(_calendars);
 
@@ -177,7 +202,7 @@ internal sealed class AppRuntime : IAsyncDisposable
         return flyout;
     }
 
-    private void Preferences() => Window.Open(MainPage.Preferences);
+    private void Preferences() => OpenPage(MainPage.Preferences);
 
     internal Task ApplyReviewSettingsAsync(AppSettings value)
     {
@@ -203,9 +228,9 @@ internal sealed class AppRuntime : IAsyncDisposable
     }
 
     private void NotificationClicked() =>
-        Window.Open(_updates.State.Ready
+        OpenPage(_updates.State.Ready
             ? MainPage.About
-            : MainPage.WeekNumber);
+            : MainPage.WeekNumber, checkUpdates: false);
 
     private void ApplySettings()
     {
@@ -213,16 +238,16 @@ internal sealed class AppRuntime : IAsyncDisposable
 
         Strings.Current.SetLanguage(settings.Language);
         ThemeManager.Apply(settings.Theme);
-        Model.Apply(settings);
-        Window.ApplyAlwaysOnTop(settings.AlwaysOnTop);
-        Window.UpdateLanguage();
+        _model?.Apply(settings);
+        _window?.ApplyAlwaysOnTop(settings.AlwaysOnTop);
+        _window?.UpdateLanguage();
         _tray.ConfigureActivationShortcuts(
             settings.WeekNumberShortcut,
             settings.CalendarShortcut
         );
         _log.Enabled = settings.Logging || _traceDpi;
         _tray.RebuildMenu();
-        _updates.Start(settings.AutomaticUpdates);
+        _updates.Start(settings.AutomaticUpdates && !_settingsDamaged);
         UpdateChanged();
     }
 
@@ -234,7 +259,7 @@ internal sealed class AppRuntime : IAsyncDisposable
         }
 
         _hiddenExplained = true;
-        _tray.Notify("Voltura WeekNumber", Strings.Current["Hidden"], true);
+        _tray.Notify("Voltura WeekNumber", string.Format(Strings.Current.Culture, Strings.Current["Hidden"], Strings.Current["WeekTab"]), true);
     }
 
     private void OnMidnight(object? sender, EventArgs args) => Refresh(true);
@@ -259,7 +284,7 @@ internal sealed class AppRuntime : IAsyncDisposable
             return;
         }
 
-        _ = Window.Dispatcher.BeginInvoke(
+        _ = _dispatcher.BeginInvoke(
             () =>
             {
                 Interlocked.Exchange(ref _refreshPending, 0);
@@ -273,14 +298,18 @@ internal sealed class AppRuntime : IAsyncDisposable
                 TimeZoneInfo.ClearCachedData();
                 ThemeManager.Apply(_settings.Current.Theme);
                 Refresh(true);
-                WindowWorkAreaPlacement.EnsureVisibleOnCurrentMonitor(Window);
+                if (_window is not null)
+                {
+                    _window.UpdateLanguage();
+                    WindowWorkAreaPlacement.EnsureVisibleOnCurrentMonitor(_window);
+                }
 
                 if (_calendarFlyout is { IsVisible: true })
                 {
                     TrayCalendarPlacement.Place(_calendarFlyout, _tray.CalendarAnchor());
                 }
 
-                if (_traceDpi)
+                if (_traceDpi && _window is not null)
                 {
                     _log.Record(
                         "DPI system-refresh "
@@ -301,8 +330,7 @@ internal sealed class AppRuntime : IAsyncDisposable
 
         try
         {
-            var week = WeekCalculator.Calculate(today, settings.Calendar, CultureInfo.CurrentCulture);
-            var reference = new WeekReference(today, week.Number, WeekReferenceFormatter.RangeFromStart(week.WeekStart));
+            var reference = WeekReference.ForDate(today, settings.Calendar);
             var text = WeekReferenceFormatter.Format(
                 [reference],
                 WeekReferenceFormat.Localized,
@@ -321,7 +349,10 @@ internal sealed class AppRuntime : IAsyncDisposable
             ? "Copied"
             : "CopyFailed"];
 
-        Model.Status = status;
+        if (_model is not null)
+        {
+            _model.Status = status;
+        }
 
         if (!_paths.Isolated)
         {
@@ -343,16 +374,7 @@ internal sealed class AppRuntime : IAsyncDisposable
         var date = DateOnly.FromDateTime(now.LocalDateTime);
         var settings = _settings.Current;
         var region = CultureInfo.CurrentCulture;
-        var firstDay =
-            settings.Calendar.Mode == CalendarMode.Regional
-                ? region.DateTimeFormat.FirstDayOfWeek
-                : settings.Calendar.FirstDay;
-        var rule =
-            settings.Calendar.Mode == CalendarMode.Regional
-                ? region.DateTimeFormat.CalendarWeekRule
-                : settings.Calendar.Rule;
-        var identity =
-            $"{settings.Calendar.Mode}/{region.DateTimeFormat.Calendar.GetType().FullName}/{firstDay}/{rule}";
+        var identity = WeekCalculator.ConventionIdentity(settings.Calendar, region);
         var rulesUnchanged = _calendarIdentity == identity;
         WeekResult? result = null;
 
@@ -398,7 +420,7 @@ internal sealed class AppRuntime : IAsyncDisposable
             _tray.Notify(Strings.Current["NewWeek"], text, settings.SilentNotifications);
         }
 
-        Model.Refresh(date.ToDateTime(TimeOnly.MinValue));
+        _model?.Refresh(date.ToDateTime(TimeOnly.MinValue));
 
         if (_calendarFlyout is { IsVisible: true })
         {
@@ -416,7 +438,7 @@ internal sealed class AppRuntime : IAsyncDisposable
             return;
         }
 
-        _ = Window.Dispatcher.BeginInvoke(() =>
+        _ = _dispatcher.BeginInvoke(() =>
         {
             if (_shuttingDown)
             {
@@ -425,7 +447,7 @@ internal sealed class AppRuntime : IAsyncDisposable
 
             var state = _updates.State;
 
-            Window.UpdateState(state, _updates.Eligible);
+            _window?.UpdateState(state, _updates.Eligible);
 
             if (state.Ready && !_updateReadyAnnounced && !_paths.Isolated)
             {
@@ -439,16 +461,57 @@ internal sealed class AppRuntime : IAsyncDisposable
         });
     }
 
+    // UpdateService owns the network gate. Only the update controls wait for it.
+    private async Task CheckForUpdatesAsync()
+    {
+        Window.SetChecking(true);
+
+        try
+        {
+            await _updates.CheckAsync();
+        }
+        catch (OperationCanceledException) when (_shuttingDown) { }
+        finally
+        {
+            if (!_shuttingDown)
+            {
+                Window.UpdateState(_updates.State, _updates.Eligible);
+                Window.SetChecking(false);
+            }
+        }
+    }
+
     private async void ActionRequested(string action)
     {
         if (action == "about-update"
-            && (!_settings.Current.AutomaticUpdates || !_updates.Eligible))
+            && (_settingsDamaged || !_settings.Current.AutomaticUpdates || !_updates.Eligible))
         {
             return;
         }
 
-        if (_shuttingDown || !await _actions.WaitAsync(0))
+        if (_shuttingDown)
         {
+            return;
+        }
+
+        if (action == "auto-updates" && Model.Editor.AutomaticUpdates == _settings.Current.AutomaticUpdates)
+        {
+            return;
+        }
+
+        if (action is "about-update" or "check-update" && _updates.Eligible)
+        {
+            if (UpdateCheck.IsCompleted && !_updates.State.Busy)
+            {
+                UpdateCheck = CheckForUpdatesAsync();
+            }
+
+            return;
+        }
+
+        if (!await _actions.WaitAsync(0))
+        {
+            Model.Status = Strings.Current["Busy"];
             return;
         }
 
@@ -494,7 +557,7 @@ internal sealed class AppRuntime : IAsyncDisposable
             return;
         }
 
-        _ = Window.Dispatcher.BeginInvoke(() => Window.Open(
+        _ = _dispatcher.BeginInvoke(() => OpenPage(
             target == ActivationTarget.WeekNumber
                 ? MainPage.WeekNumber
                 : MainPage.Calendar
@@ -617,48 +680,7 @@ internal sealed class AppRuntime : IAsyncDisposable
             return;
         }
 
-        var previous = _settings.Current;
-        var shortcutsChanged = value.WeekNumberShortcut != previous.WeekNumberShortcut
-            || value.CalendarShortcut != previous.CalendarShortcut;
-
-        if (
-            shortcutsChanged
-            && !_tray.TryReplaceShortcuts(
-                value.WeekNumberShortcut,
-                value.CalendarShortcut
-            )
-        )
-        {
-            throw new InvalidDataException(Strings.Current["ShortcutConflict"]);
-        }
-
-        try
-        {
-            if (!_paths.Isolated && value.StartWithWindows != previous.StartWithWindows)
-            {
-                StartupRegistration.Apply(value.StartWithWindows);
-            }
-
-            await _settings.SaveAsync(value);
-        }
-        catch
-        {
-            if (shortcutsChanged)
-            {
-                _ = _tray.TryReplaceShortcuts(
-                    previous.WeekNumberShortcut,
-                    previous.CalendarShortcut
-                );
-            }
-
-            if (!_paths.Isolated && value.StartWithWindows != previous.StartWithWindows)
-            {
-                StartupRegistration.Apply(previous.StartWithWindows);
-            }
-
-            throw;
-        }
-
+        await _committer.CommitAsync(value);
         _settingsDamaged = false;
         ApplySettings();
         Refresh(false);
@@ -678,13 +700,14 @@ internal sealed class AppRuntime : IAsyncDisposable
             case "auto-updates":
                 var draft = Model.Editor.Value;
 
-                await SaveAsync(
-                    _settings.Current with
-                    {
-                        AutomaticUpdates = draft.AutomaticUpdates,
-                    }
-                );
-                Model.Editor.Edit(draft);
+                try
+                {
+                    await SaveAsync(_settings.Current with { AutomaticUpdates = draft.AutomaticUpdates });
+                }
+                finally
+                {
+                    Model.Editor.Edit(draft with { AutomaticUpdates = _settings.Current.AutomaticUpdates });
+                }
                 break;
             case "always-on-top":
                 {
@@ -849,18 +872,8 @@ internal sealed class AppRuntime : IAsyncDisposable
 
                 Launch(_log.FilePath);
                 break;
-            case "about-update":
             case "check-update":
-
-                if (_updates.Eligible)
-                {
-                    await _updates.CheckAsync();
-                }
-                else
-                {
-                    Launch(UpdateService.ProjectUrl + "/releases/latest");
-                }
-
+                Launch(UpdateService.ProjectUrl + "/releases/latest");
                 break;
             // Setup stops the verified installed process only after payload verification.
             // Cancelling setup before that point leaves this application running.
@@ -939,12 +952,22 @@ internal sealed class AppRuntime : IAsyncDisposable
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         SystemEvents.UserPreferenceChanged -= OnPreferencesChanged;
         SystemEvents.DisplaySettingsChanged -= OnTimeChanged;
-        Window.ActionRequested -= ActionRequested;
-        Window.ShortcutAssignmentRequested -= AssignShortcut;
-        Window.HiddenToTray -= OnHidden;
+        if (_window is not null)
+        {
+            _window.ActionRequested -= ActionRequested;
+            _window.ShortcutAssignmentRequested -= AssignShortcut;
+            _window.HiddenToTray -= OnHidden;
+        }
+        _tray.OpenRequested -= Open;
+        _tray.CopyCurrentWeekRequested -= CopyCurrentWeek;
+        _tray.PreferencesRequested -= Preferences;
+        _tray.ExitRequested -= RequestExit;
+        _tray.DisplayChanged -= QueueRefresh;
+        _tray.NotificationClicked -= NotificationClicked;
         _tray.ActivationRequested -= ActivateShortcut;
         _updates.Changed -= UpdateChanged;
         await _updates.DisposeAsync();
+        await UpdateCheck;
         await _actions.WaitAsync();
         _actions.Release();
         _tray.CalendarToggleRequested -= ToggleCalendar;
@@ -964,7 +987,7 @@ internal sealed class AppRuntime : IAsyncDisposable
         }
 
         _tray.Dispose();
-        Window.Exit();
+        _window?.Exit();
         _settings.Dispose();
         _actions.Dispose();
         await _log.DisposeAsync();

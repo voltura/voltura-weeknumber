@@ -13,6 +13,36 @@ namespace VolturaWeekNumber.Ui;
 
 public partial class TrayCalendarWindow : Window
 {
+    internal IClipboardWriter ClipboardWriter { get; init; } = new ClipboardWriter();
+    private CancellationTokenSource? _copyFeedback;
+    internal void CopyWeek(string text)
+    {
+        _copyFeedback?.Cancel();
+        CopyStatus.Text = Strings.Current[ClipboardWriter.TryWrite(text) ? "Copied" : "CopyFailed"];
+        CopyStatus.Visibility = Visibility.Visible;
+        _ = ClearCopyStatusAsync();
+    }
+
+    private async Task ClearCopyStatusAsync()
+    {
+        using var feedback = new CancellationTokenSource();
+
+        _copyFeedback = feedback;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), feedback.Token);
+            CopyStatus.Visibility = Visibility.Collapsed;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (_copyFeedback == feedback)
+            {
+                _copyFeedback = null;
+            }
+        }
+    }
+
     private bool _exit;
     private int _ownedInteractions;
     internal IDisposable BeginCalendarInteraction()
@@ -70,7 +100,9 @@ public partial class TrayCalendarWindow : Window
                     manager.Hide();
                 }
 
-                _eventQuery?.Cancel();
+                ClearProjection();
+                _copyFeedback?.Cancel();
+                CopyStatus.Visibility = Visibility.Collapsed;
             }
             else
             {
