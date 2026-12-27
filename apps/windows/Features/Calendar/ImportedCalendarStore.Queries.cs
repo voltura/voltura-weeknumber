@@ -21,6 +21,16 @@ internal sealed partial class ImportedCalendarStore
     }
 
     private volatile WeekRange? _visibleRange;
+    internal event Action? ProjectionFailuresChanged;
+
+    private void PublishFailures(CalendarSnapshot snapshot, IReadOnlyList<FailedCalendarImport> failures)
+    {
+        if (ReferenceEquals(snapshot, _snapshot) && !snapshot.Failures.SequenceEqual(failures))
+        {
+            snapshot.Failures = failures;
+            ProjectionFailuresChanged?.Invoke();
+        }
+    }
 
     internal void SetVisibleRange(WeekRange? range) => _visibleRange = range;
 
@@ -99,7 +109,7 @@ internal sealed partial class ImportedCalendarStore
 
                 recent.RemoveAt(index);
                 recent.Add(cached);
-                snapshot.Failures = cached.Query.Failures;
+                PublishFailures(snapshot, cached.Query.Failures);
 
                 return cached.Query;
             }
@@ -108,7 +118,7 @@ internal sealed partial class ImportedCalendarStore
 
             ct.ThrowIfCancellationRequested();
 
-            snapshot.Failures = result.Failures;
+            PublishFailures(snapshot, result.Failures);
             // Bound retained text as well as range count. Retry partial results when reopened.
 
             if (result.Failures.Count == 0 && result.Events.Count <= 2000 &&

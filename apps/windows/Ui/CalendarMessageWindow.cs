@@ -20,6 +20,7 @@ internal sealed class CalendarMessageWindow : Window
             ? Strings.Current["RemoveCalendar"]
             : "Voltura WeekNumber";
         Width = 420;
+        MaxHeight = Math.Min(520, SystemParameters.WorkArea.Height);
         SizeToContent = SizeToContent.Height;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -27,10 +28,11 @@ internal sealed class CalendarMessageWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         SetResourceReference(BackgroundProperty, "WindowBrush");
 
-        var content = new StackPanel();
+        var content = new DockPanel();
+        var heading = new TextBlock { Text = Title, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) };
 
-        content.Children.Add(new TextBlock { Text = Title, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
-        content.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        DockPanel.SetDock(heading, Dock.Top);
+        content.Children.Add(heading);
         SetButtonContent(DismissButton, "Close", "\uE8BB");
         DismissButton.Click += (_, _) => Close();
 
@@ -66,7 +68,13 @@ internal sealed class CalendarMessageWindow : Window
             actions.Children.Insert(0, calendars);
         }
 
+        DockPanel.SetDock(actions, Dock.Bottom);
         content.Children.Add(actions);
+        content.Children.Add(new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+        });
 
         var border = new Border { Child = content, Padding = new Thickness(20), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
 
@@ -74,7 +82,7 @@ internal sealed class CalendarMessageWindow : Window
         Content = border;
     }
 
-    private static void SetButtonContent(Button button, string key, string glyphText)
+    internal static void SetButtonContent(Button button, string key, string glyphText)
     {
         var content = new SpacingStackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var glyph = new TextBlock { Text = glyphText };

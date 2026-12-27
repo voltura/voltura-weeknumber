@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -17,6 +19,124 @@ namespace VolturaWeekNumber.Tests;
 [Collection("WPF")]
 public sealed class CalendarImportUiTests(WpfTestFixture fixture)
 {
+    [Fact]
+    public void ReopenedImportAndEventWindowsUseTheSelectedLanguage() => fixture.Run(() =>
+    {
+        using var store = new ImportedCalendarStore(Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N")));
+        var tray = new TrayCalendarWindow();
+        CalendarEventsWindow? events = null;
+        ImportedCalendarsWindow? manager = null;
+
+        try
+        {
+            Strings.Current.SetLanguage("en");
+            ((ToggleButton)tray.FindName("CalendarPin")).IsChecked = true;
+            tray.Open(new(700, 800, 20, 20));
+            events = new CalendarEventsWindow(tray);
+            manager = new ImportedCalendarsWindow(store, null) { Owner = tray };
+
+            events.Display(new(2026, 9, 14), []);
+            events.ShowDetails();
+            manager.Show();
+            events.Hide();
+            manager.Hide();
+            Strings.Current.SetLanguage("sv");
+            events.Display(new(2026, 9, 14), []);
+            events.ShowDetails();
+            manager.Reload(null);
+            manager.Show();
+            AssertButton(events, "ImportedCalendars");
+            AssertButton(manager, "ImportCalendar");
+        }
+        finally
+        {
+            manager?.Close();
+            events?.Exit();
+            tray.Exit();
+            Strings.Current.SetLanguage("en");
+        }
+
+        static void AssertButton(Window window, string key)
+        {
+            window.UpdateLayout();
+
+            var text = Strings.Current[key];
+            var button = Assert.Single(Descendants(window).OfType<Button>(), item => AutomationProperties.GetName(item) == text);
+
+            Assert.Contains(Descendants(button).OfType<TextBlock>(), label => label.Text == text);
+        }
+    });
+
+    [Fact]
+    public void ALongCalendarNameCannotPushRemovalControlsOutsideTheDialog() => fixture.Run(() =>
+    {
+        var name = string.Join('\n', Enumerable.Repeat("Long name", 90));
+        var message = string.Format(Strings.Current.Culture, Strings.Current["RemoveCalendarConfirm"], name);
+        var dialog = new CalendarMessageWindow(message, confirmation: true) { MaxHeight = 350 };
+
+        try
+        {
+            dialog.Show();
+            dialog.UpdateLayout();
+
+            var bottom = dialog.DismissButton.TranslatePoint(new Point(0, dialog.DismissButton.ActualHeight), dialog).Y;
+
+            Assert.InRange(bottom, 1, dialog.ActualHeight);
+            Assert.Contains(Descendants(dialog).OfType<ScrollViewer>(), viewer => viewer.ScrollableHeight > 0);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    });
+
+    [Fact]
+    public async Task OpenManagerTracksProjectionFailuresAndCachedRecovery()
+    {
+        var root = Directory.CreateTempSubdirectory("WeekNumber-test-");
+        var token = TestContext.Current.CancellationToken;
+        var date = new DateOnly(2026, 9, 14);
+        var distant = date.AddYears(5);
+        ImportedCalendarsWindow? manager = null;
+
+        try
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(root.FullName, "Calendars"));
+            var content = CalendarImportTests.Calendar("BEGIN:VEVENT\nUID:hour\nDTSTART:20260914T090000\nRRULE:FREQ=HOURLY\nEND:VEVENT");
+            var source = CalendarImport.Parse(content, "hourly.ics");
+
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, source.Id + ".json"),
+                System.Text.Json.JsonSerializer.Serialize(source), token);
+
+            await using var store = new ImportedCalendarStore(root.FullName);
+            var initial = await store.QueryAsync(date, date, token);
+
+            Assert.Empty(initial.Failures);
+            fixture.Run(() =>
+            {
+                manager = new ImportedCalendarsWindow(store, null);
+                manager.Show();
+            });
+            Assert.Single((await store.QueryAsync(distant, distant, token)).Failures);
+            fixture.Run(() => Assert.True(HasLimitMessage()));
+            Assert.Same(initial, await store.QueryAsync(date, date, token));
+            fixture.Run(() => Assert.False(HasLimitMessage()));
+        }
+        finally
+        {
+            fixture.Run(() => manager?.Close());
+            root.Delete(true);
+        }
+
+        bool HasLimitMessage()
+        {
+            manager!.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            manager.UpdateLayout();
+
+            return Descendants(manager).OfType<TextBlock>().Any(label => label.Text == Strings.Current["CalendarImportLimit"]);
+        }
+    }
+
     [Fact]
     public void EventDetailsPageLargeDaysAndReleaseHiddenContent() => fixture.Run(() =>
     {

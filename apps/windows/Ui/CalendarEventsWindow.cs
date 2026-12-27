@@ -61,17 +61,9 @@ internal sealed class CalendarEventsWindow : Window
         DockPanel.SetDock(header, Dock.Top);
         panel.Children.Add(header);
 
-        var manageContent = new SpacingStackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var manageGlyph = new TextBlock { Text = "\uE787", FontSize = 14 };
+        var manage = new Button { Width = double.NaN, MinWidth = 0, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
 
-        manageGlyph.SetResourceReference(StyleProperty, "ButtonGlyph");
-        manageContent.Children.Add(manageGlyph);
-        manageContent.Children.Add(new TextBlock { Text = Strings.Current["ImportedCalendars"], VerticalAlignment = VerticalAlignment.Center });
-
-        var manage = new Button { Content = manageContent, Width = double.NaN, MinWidth = 0, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-
-        System.Windows.Automation.AutomationProperties.SetName(manage, Strings.Current["ImportedCalendars"]);
-
+        CalendarMessageWindow.SetButtonContent(manage, "ImportedCalendars", "\uE787");
         manage.Click += async (_, _) => await CalendarImportActions.ManageAsync(this);
         DockPanel.SetDock(manage, Dock.Bottom);
         panel.Children.Add(manage);
@@ -208,7 +200,7 @@ internal sealed class CalendarEventsWindow : Window
 
             var source = new Button { Content = new TextBlock { Text = occurrence.SourceName, TextWrapping = TextWrapping.Wrap }, Width = double.NaN, Height = double.NaN, MinHeight = 40, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 280 };
 
-            source.ToolTip = Strings.Current["ImportedCalendars"];
+            source.SetBinding(ToolTipProperty, new System.Windows.Data.Binding("[ImportedCalendars]") { Source = Strings.Current });
             source.Click += async (_, _) => await CalendarImportActions.ManageAsync(this, occurrence.SourceId);
             entry.Children.Add(source);
             _events.Children.Add(entry);

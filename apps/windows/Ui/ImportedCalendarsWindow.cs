@@ -9,6 +9,7 @@ internal sealed class ImportedCalendarsWindow : Window
 {
     private readonly ImportedCalendarStore _store;
     private readonly StackPanel _list = new();
+    private readonly Dictionary<Guid, TextBlock> _warnings = [];
     private bool _busy;
 
     internal ImportedCalendarsWindow(ImportedCalendarStore store, Guid? selected)
@@ -61,31 +62,27 @@ internal sealed class ImportedCalendarsWindow : Window
 
         Deactivated += (_, _) => CalendarImportActions.Group(this)?.QueueGroupDismissal();
         _store.Changed += StoreChanged;
-        Closed += (_, _) => _store.Changed -= StoreChanged;
+        _store.ProjectionFailuresChanged += FailuresChanged;
+        Closed += (_, _) =>
+        {
+            _store.Changed -= StoreChanged;
+            _store.ProjectionFailuresChanged -= FailuresChanged;
+        };
+
         Reload(selected);
     }
 
     private Button ActionButton(string key, Func<Task> action)
     {
-        var button = new Button { Content = Strings.Current[key], Width = double.NaN, Height = double.NaN, MinHeight = 40, MinWidth = 0, Margin = new Thickness(0, 0, 8, 0) };
-        var content = new SpacingStackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var glyph = new TextBlock
-        {
-            Text = key switch
-            {
-                "ImportCalendar" => "\uE787",
-                "ReplaceCalendar" => "\uE8EE",
-                "RemoveCalendar" => "\uE74D",
-                _ => string.Empty,
-            },
-            FontSize = 14,
-        };
+        var button = new Button { Width = double.NaN, Height = double.NaN, MinHeight = 40, MinWidth = 0, Margin = new Thickness(0, 0, 8, 0) };
 
-        glyph.SetResourceReference(StyleProperty, "ButtonGlyph");
-        content.Children.Add(glyph);
-        content.Children.Add(new TextBlock { Text = Strings.Current[key], VerticalAlignment = VerticalAlignment.Center });
-        button.Content = content;
-        System.Windows.Automation.AutomationProperties.SetName(button, Strings.Current[key]);
+        CalendarMessageWindow.SetButtonContent(button, key, key switch
+        {
+            "ImportCalendar" => "\uE787",
+            "ReplaceCalendar" => "\uE8EE",
+            "RemoveCalendar" => "\uE74D",
+            _ => string.Empty,
+        });
 
         button.Click += async (_, _) =>
         {
@@ -133,10 +130,32 @@ internal sealed class ImportedCalendarsWindow : Window
         }
     });
 
+    private void FailuresChanged() => _ = Dispatcher.InvokeAsync(RefreshWarnings);
+
+    private void RefreshWarnings()
+    {
+        // A month change can fail or recover without any source changes. Update
+        // just the messages so the keyboard focus and selected source survive.
+        var failures = _store.ProjectionFailures;
+
+        foreach (var (id, warning) in _warnings)
+        {
+            var failure = failures.FirstOrDefault(item => item.SourceId == id);
+
+            warning.Text = failure is null
+                ? string.Empty
+                : Strings.Current[failure.Error];
+            warning.Visibility = failure is null
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+    }
+
     internal void Reload(Guid? selected)
     {
         Title = Strings.Current["ImportedCalendars"].TrimEnd('…', '.');
         _list.Children.Clear();
+        _warnings.Clear();
 
         if (_store.Sources.Count == 0 && _store.FailedSources.Count == 0)
         {
@@ -156,18 +175,11 @@ internal sealed class ImportedCalendarsWindow : Window
                 TextWrapping = TextWrapping.Wrap,
             });
 
-            if (_store.ProjectionFailures.FirstOrDefault(failure => failure.SourceId == source.Id) is { } problem)
-            {
-                panel.Children.Add(new TextBlock
-                {
-                    Text = Strings.Current[problem.Error],
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 8),
-                });
-            }
-
+            var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
 
+            _warnings[source.Id] = warning;
+            panel.Children.Add(warning);
             actions.Children.Add(ActionButton("ReplaceCalendar", () => CalendarImportActions.ImportAsync(this, source.Id)));
             actions.Children.Add(ActionButton("RemoveCalendar", async () =>
             {
@@ -191,6 +203,8 @@ internal sealed class ImportedCalendarsWindow : Window
                 _ = Dispatcher.InvokeAsync(() => border.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
             }
         }
+
+        RefreshWarnings();
 
         foreach (var failure in _store.FailedSources)
         {
