@@ -16,6 +16,7 @@
   !define VARIANT "standard"
 !endif
 !define APP_NAME "Voltura WeekNumber"
+!define APP_DIR "$LOCALAPPDATA\Programs\VolturaWeekNumber"
 !define PUBLISHER "Voltura AB"
 !define DEVELOPER "Joakim Skoglund"
 !define PRODUCT_URL "https://weeknumber.voltura.se"
@@ -27,7 +28,7 @@
 !endif
 Name "${APP_NAME}"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\VolturaWeekNumber"
+InstallDir "${APP_DIR}"
 RequestExecutionLevel user
 XPStyle on
 ManifestDPIAware true
@@ -49,7 +50,9 @@ VIAddVersionKey /LANG=1033 "Comments" "Developer: ${DEVELOPER}; Website: ${PRODU
 !define MUI_ABORTWARNING
 ; Unicode setup must offer every language, regardless of the Windows code page.
 !define MUI_LANGDLL_ALLLANGUAGES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\VolturaWeekNumber.exe"
+; Maintenance always installs in the per-user Programs folder, even when
+; NSIS was started with a command-line directory override.
+!define MUI_FINISHPAGE_RUN "${APP_DIR}\VolturaWeekNumber.exe"
 !define MUI_FINISHPAGE_REBOOTLATER_DEFAULT
 !define MUI_CUSTOMFUNCTION_GUIINIT VolturaUpdateGUIInit
 !insertmacro MUI_PAGE_WELCOME
@@ -96,6 +99,7 @@ Section "Install"
   File "prepare-payload.ps1"
 !if "${VARIANT}" == "standard"
   File "prerequisite.ps1"
+  File "check-runtime.ps1"
   runtimeRetry:
   DetailPrint "$(CheckingRuntime)"
   StrCpy $3 ""

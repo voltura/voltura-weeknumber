@@ -25,7 +25,7 @@ function Test-DesktopRuntime
 
     $runtimes = & $runtimeExe --list-runtimes
 
-    return $LASTEXITCODE -eq 0 -and [bool]($runtimes -match '^Microsoft\.WindowsDesktop\.App 10\.0\.\d+ ')
+    return $LASTEXITCODE -eq 0 -and (& "$PSScriptRoot\check-runtime.ps1" -Runtimes $runtimes)
 }
 
 function Initialize-RuntimeProgress
