@@ -35,7 +35,12 @@ internal static class CalendarImport
         }
 
         var calendar = Read(content);
-        var name = calendar.Properties.Get<string>("X-WR-CALNAME") ?? calendar.Properties.Get<string>("NAME");
+        var name = calendar.Properties.Get<string>("X-WR-CALNAME");
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = calendar.Properties.Get<string>("NAME");
+        }
 
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -73,7 +78,8 @@ internal static class CalendarImport
 
             var calendars = Ical.Net.Calendar.Load<Ical.Net.Calendar>(content);
 
-            if (calendars.Count != 1 || calendars[0].Events.Count == 0)
+            if (calendars.Count != 1 || calendars[0].Events.Count == 0
+                || string.Equals(calendars[0].Method, "CANCEL", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("CalendarImportInvalid");
             }
@@ -89,7 +95,7 @@ internal static class CalendarImport
             {
                 token.ThrowIfCancellationRequested();
 
-                if (entry.Status == "CANCELLED" && entry.RecurrenceIdentifier is { } cancelled)
+                if (Cancelled(entry) && entry.RecurrenceIdentifier is { } cancelled)
                 {
                     entry.DtStart ??= cancelled.StartTime;
                 }
@@ -101,6 +107,12 @@ internal static class CalendarImport
                 }
 
                 if (entry.DtStart is null || string.IsNullOrWhiteSpace(entry.Uid)
+                    || entry.DtEnd is not null && entry.Duration is not null
+                    || entry.Properties.GetMany<object>("DTSTART").Count > 1
+                    || entry.Properties.GetMany<object>("DTEND").Count > 1
+                    || entry.Properties.GetMany<object>("DURATION").Count > 1
+                    || entry.Properties.GetMany<object>("UID").Count > 1
+                    || entry.Properties.GetMany<object>("RECURRENCE-ID").Count > 1
                     || entry.RecurrenceIdentifier?.Range == RecurrenceRange.ThisAndFuture)
                 {
                     throw new InvalidDataException("CalendarImportInvalid");
@@ -132,6 +144,82 @@ internal static class CalendarImport
         ? DateTime.SpecifyKind(value.Value, DateTimeKind.Unspecified)
         : TimeZoneInfo.ConvertTimeFromUtc(value.AsUtc, zone);
 
+    private static bool Cancelled(CalendarEvent entry) =>
+        string.Equals(entry.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase);
+
+    // DATE, floating wall time and an absolute instant are distinct recurrence identities.
+    // Zoned dates can be expressed in a different zone from the series, including UTC.
+    private readonly record struct StartKey(DateTime Value, bool HasTime, bool IsFloating)
+    {
+        internal static StartKey From(CalDateTime date) => new(
+            date.HasTime && !date.IsFloating
+                ? date.AsUtc
+                : date.Value, date.HasTime, date.IsFloating);
+    }
+
+    private static void NormalizeSeries(Ical.Net.Calendar calendar, CancellationToken token)
+    {
+        static (string Uid, StartKey? Instance) Identity(CalendarEvent item) =>
+            (item.Uid!, item.RecurrenceIdentifier is { } id
+                ? StartKey.From(id.StartTime)
+                : null);
+
+        var revisions = new Dictionary<(string Uid, StartKey? Instance), int>();
+        var masters = new Dictionary<string, CalDateTime>(StringComparer.Ordinal);
+
+        foreach (var item in calendar.Events)
+        {
+            token.ThrowIfCancellationRequested();
+
+            var key = Identity(item);
+
+            if (!revisions.TryGetValue(key, out var previous) || item.Sequence > previous)
+            {
+                revisions[key] = item.Sequence;
+
+                if (key.Instance is null)
+                {
+                    masters[key.Uid] = item.DtStart!;
+                }
+            }
+        }
+
+        // Removing by equality can remove a newer revision with the same UID.
+        // Keep cancellation exceptions so the master still excludes those dates.
+
+        var kept = calendar.Events.Where(item => item.Sequence == revisions[Identity(item)]
+            && (!Cancelled(item) || item.RecurrenceIdentifier is not null)).ToArray();
+
+        if (kept.Length != calendar.Events.Count)
+        {
+            calendar.Events.Clear();
+
+            foreach (var item in kept)
+            {
+                calendar.Events.Add(item);
+            }
+        }
+
+        foreach (var item in kept)
+        {
+            token.ThrowIfCancellationRequested();
+
+            if (item.RecurrenceIdentifier is { StartTime: { HasTime: true, IsFloating: false } original } id
+                && masters.TryGetValue(item.Uid!, out var master) && master.HasTime && !master.IsFloating
+                && original.TzId != master.TzId)
+            {
+                item.RecurrenceIdentifier = new RecurrenceIdentifier(original.ToTimeZone(master.TzId), id.Range);
+            }
+
+            if (item.IsAllDay && item.DtStart!.Date == DateOnly.MaxValue && item.DtEnd is null)
+            {
+                // There is no representable exclusive end for the final Gregorian day.
+                // Includes treats a zero-length occurrence as belonging to its start day.
+                item.Duration = Duration.FromDays(0);
+            }
+        }
+    }
+
     internal static IReadOnlyList<ImportedOccurrence> Query(ImportedCalendar source,
         DateOnly first, DateOnly last, TimeZoneInfo zone, CancellationToken cancellationToken)
     {
@@ -142,7 +230,16 @@ internal static class CalendarImport
         try
         {
             var calendar = Read(source.Content, cancellationToken);
+
+            NormalizeSeries(calendar, cancellationToken);
+
+            if (calendar.Events.Count == 0)
+            {
+                return result;
+            }
+
             // Include starts before the view whose duration overlaps it. Overrides may move a start.
+
             var lookback = calendar.Events.Max(entry => Math.Max(0,
                 entry.EffectiveDuration.ToTimeSpanUnspecified().TotalDays));
 
@@ -158,13 +255,20 @@ internal static class CalendarImport
             ValidateEvaluationRange(calendar, end, cancellationToken);
 
             var count = 0;
-            var periodLookups = new Dictionary<CalendarEvent, Dictionary<CalDateTime, Period>?>(ReferenceEqualityComparer.Instance);
+            var periodLookups = new Dictionary<CalendarEvent, Dictionary<StartKey, Period>?>(ReferenceEqualityComparer.Instance);
+            var seen = new HashSet<(string Uid, StartKey Start)>();
+            var occurrences = calendar.GetOccurrences<CalendarEvent>(new CalDateTime(start),
+                new EvaluationOptions { MaxUnmatchedIncrementsLimit = MaximumEvaluationIncrements });
 
-            foreach (var occurrence in calendar.GetOccurrences(new CalDateTime(start),
-                new EvaluationOptions { MaxUnmatchedIncrementsLimit = MaximumEvaluationIncrements })
-                .TakeWhileBefore(new CalDateTime(end.Date == DateTime.MaxValue.Date
-                    ? DateTime.MaxValue
-                    : end.AddDays(1))))
+            // UTC+14 to UTC-11 crosses two calendar dates. At the upper boundary
+            // CalDateTime rounds MaxValue down to the last second, which is inclusive.
+
+            if (end <= DateTime.MaxValue.AddDays(-2))
+            {
+                occurrences = occurrences.TakeWhileBefore(new CalDateTime(end.AddDays(2)));
+            }
+
+            foreach (var occurrence in occurrences)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -173,7 +277,14 @@ internal static class CalendarImport
                     throw new InvalidDataException("CalendarImportLimit");
                 }
 
-                if (occurrence.Source is not CalendarEvent entry || entry.Status == "CANCELLED")
+                if (occurrence.Source is not CalendarEvent entry || Cancelled(entry))
+                {
+                    continue;
+                }
+
+                var key = StartKey.From(occurrence.Period.StartTime);
+
+                if (entry.RecurrenceIdentifier is null && !seen.Add((entry.Uid!, key)))
                 {
                     continue;
                 }
@@ -189,8 +300,8 @@ internal static class CalendarImport
 
                         if (period.EndTime is not null || period.Duration is not null)
                         {
-                            periods ??= new Dictionary<CalDateTime, Period>();
-                            periods.TryAdd(period.StartTime, period);
+                            periods ??= new Dictionary<StartKey, Period>();
+                            periods.TryAdd(StartKey.From(period.StartTime), period);
                         }
                     }
 
@@ -199,11 +310,11 @@ internal static class CalendarImport
 
                 Period? explicitPeriod = null;
 
-                periods?.TryGetValue(occurrence.Period.StartTime, out explicitPeriod);
+                periods?.TryGetValue(key, out explicitPeriod);
 
                 var to = Local(explicitPeriod?.EffectiveEndTime ?? occurrence.Period.EffectiveEndTime ?? occurrence.Period.StartTime, zone);
 
-                if (from >= end || (to > from
+                if (DateOnly.FromDateTime(from) > last || (to > from
                     ? to <= first.ToDateTime(TimeOnly.MinValue)
                     : from < first.ToDateTime(TimeOnly.MinValue)))
                 {
