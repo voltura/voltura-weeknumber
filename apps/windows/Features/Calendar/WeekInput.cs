@@ -5,7 +5,7 @@ namespace VolturaWeekNumber.Features.Calendar;
 
 // Explicit ISO identifiers always refer to ISO week-years. Bare weeks use the
 // user's convention and may identify two different weeks in a Gregorian year.
-internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? AmbiguousYear = null, int? AmbiguousWeek = null)
+internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? AmbiguousYear = null, int? AmbiguousWeek = null, bool FollowToday = false)
 {
     // WPF's picker represents Gregorian dates across years 1–9999, even in
     // regions whose default calendar only supports a small part of that span.
@@ -39,7 +39,7 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
             var day = today.DayNumber + offset * 7L;
 
             return day >= 0 && day <= DateOnly.MaxValue.DayNumber
-                ? new(DateOnly.FromDayNumber((int)day), false)
+                ? new(DateOnly.FromDayNumber((int)day), false, FollowToday: offset == 0)
                 : null;
         }
 
@@ -52,7 +52,10 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
 
         if (!match.Success)
         {
-            return DateOnly.TryParse(text, EntryCultureFor(region), DateTimeStyles.AllowWhiteSpaces, out date)
+            var entry = EntryCultureFor(region);
+
+            return DateOnly.TryParseExact(text, "d", entry, DateTimeStyles.AllowWhiteSpaces, out date)
+                || DateOnly.TryParse(text, entry, DateTimeStyles.AllowWhiteSpaces, out date)
                 ? new(date, false)
                 : null;
         }
@@ -63,7 +66,7 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
             : "year"].Value;
         var week = int.Parse(match.Groups["week"].Value, CultureInfo.InvariantCulture);
         var year = digits.Length == 0
-            ? WeekCalculator.Calculate(today, options, region).IsoYear ?? today.Year
+            ? WeekCalculator.LookupYear(today, options, region)
             : int.Parse(digits, CultureInfo.InvariantCulture);
 
         if (year == 0 || week is < 1 or > 56)
@@ -86,18 +89,10 @@ internal sealed partial record WeekInput(DateOnly Date, bool Iso, int? Ambiguous
             return new(today, false, year, week);
         }
 
-        var range = ranges[0];
+        var anchor = WeekCalculator.FindAnchor(ranges[0], week, effective, region, iso
+            ? null
+            : year);
 
-        for (var index = range.Start.DayNumber; index <= range.End.DayNumber; index++)
-        {
-            var anchor = DateOnly.FromDayNumber(index);
-
-            if ((iso || anchor.Year == year) && WeekCalculator.Calculate(anchor, effective, region).Number == week)
-            {
-                return new(anchor, iso);
-            }
-        }
-
-        return null;
+        return new(anchor, iso);
     }
 }

@@ -56,10 +56,22 @@ public static class WeekCalculator
     {
         var (calendar, first, rule, iso) = ResolveConvention(options, region);
 
-        return iso
-            ? "ISO8601"
-            : FormattableString.Invariant($"{calendar.GetType().Name}|{(int)first}|{(int)rule}");
+        if (iso)
+        {
+            return "ISO8601";
+        }
+
+        var identity = FormattableString.Invariant($"{calendar.GetType().Name}|{(int)first}|{(int)rule}");
+
+        return calendar is HijriCalendar { HijriAdjustment: not 0 } hijri
+            ? FormattableString.Invariant($"{identity}|{hijri.HijriAdjustment}")
+            : identity;
     }
+
+    internal static int LookupYear(DateOnly date, CalendarOptions options, CultureInfo region) =>
+        ResolveConvention(options, region).Iso
+            ? ISOWeek.GetYear(date.ToDateTime(TimeOnly.MinValue))
+            : date.Year;
 
     internal static CalendarWeekRule WeekRule(CalendarOptions options, CultureInfo region)
     {
@@ -154,6 +166,29 @@ public static class WeekCalculator
         }
     }
 
+    // A displayed range can cross the calendar's lower limit or contain two
+    // different week numbers. Use only a date belonging to the requested week.
+    internal static DateOnly FindAnchor(WeekRange range, int week, CalendarOptions options, CultureInfo region, int? year = null)
+    {
+        var (calendar, _, _, iso) = ResolveConvention(options, region);
+
+        var first = iso
+            ? range.Start.DayNumber
+            : Math.Max(range.Start.DayNumber, DateOnly.FromDateTime(calendar.MinSupportedDateTime).DayNumber);
+
+        for (var day = first; day <= range.End.DayNumber; day++)
+        {
+            var date = DateOnly.FromDayNumber(day);
+
+            if ((year is null || date.Year == year) && Calculate(date, options, region).Number == week)
+            {
+                return date;
+            }
+        }
+
+        throw new ArgumentException("The range does not contain the requested week.", nameof(range));
+    }
+
     public static TimeSpan UntilNextMidnight(DateTimeOffset now, TimeZoneInfo zone)
     {
         var local = TimeZoneInfo.ConvertTime(now, zone);
@@ -164,6 +199,13 @@ public static class WeekCalculator
             next = next.AddMinutes(1);
         }
 
-        return TimeZoneInfo.ConvertTimeToUtc(next, zone) - now.UtcDateTime;
+        // A clock change can repeat midnight. The greater offset represents
+        // the first occurrence, when the date actually changes.
+
+        var offset = zone.IsAmbiguousTime(next)
+            ? zone.GetAmbiguousTimeOffsets(next).Max()
+            : zone.GetUtcOffset(next);
+
+        return new DateTimeOffset(next, offset) - now;
     }
 }
