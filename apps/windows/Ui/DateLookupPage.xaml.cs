@@ -18,7 +18,7 @@ public partial class DateLookupPage : UserControl
 
     private bool ValidInput(TextBox input, string text)
     {
-        if (!ContainsOnlyDigits(text))
+        if (text.Length > input.MaxLength || !ContainsOnlyDigits(text))
         {
             return false;
         }
@@ -114,15 +114,11 @@ public partial class DateLookupPage : UserControl
             {
                 _lastYear = input.Text;
 
-                if (
-                    NumberInput is not null
-                    // The other control may still show the previous date during a binding refresh.
-                    && int.TryParse(model.NumberInput, out var day)
-                    && day > MaximumDay()
-                )
+                // A year prefix like 2 or 202 is not the final leap-year choice.
+
+                if (input.Text.Length == input.MaxLength)
                 {
-                    _lastNumber = MaximumDay().ToString(CultureInfo.InvariantCulture);
-                    NumberInput.SetCurrentValue(TextBox.TextProperty, _lastNumber);
+                    ClampDay(model);
                 }
             }
             else
@@ -136,12 +132,24 @@ public partial class DateLookupPage : UserControl
         }
     }
 
+    private void ClampDay(DateLookupViewModel model)
+    {
+        // The other control may still show the previous date during a binding refresh.
+        if (NumberInput is not null && int.TryParse(model.NumberInput, out var day) && day > MaximumDay())
+        {
+            _lastNumber = MaximumDay().ToString(CultureInfo.InvariantCulture);
+            NumberInput.SetCurrentValue(TextBox.TextProperty, _lastNumber);
+        }
+    }
+
     private void OrdinalLostFocus(object sender, KeyboardFocusChangedEventArgs args)
     {
-        if (
-            DataContext is DateLookupViewModel { ShowYear: true }
-            && sender is TextBox { Text.Length: 0 } input
-        )
+        if (DataContext is not DateLookupViewModel { ShowYear: true } model || sender is not TextBox input)
+        {
+            return;
+        }
+
+        if (input.Text.Length == 0 && (input == YearInput || model.SelectedDate.HasValue))
         {
             input.SetCurrentValue(
                 TextBox.TextProperty,
@@ -149,6 +157,11 @@ public partial class DateLookupPage : UserControl
                     ? _lastYear
                     : _lastNumber
             );
+        }
+
+        if (input == YearInput)
+        {
+            ClampDay(model);
         }
     }
 

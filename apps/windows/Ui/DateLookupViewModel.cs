@@ -9,7 +9,10 @@ public sealed class DateLookupViewModel : INotifyPropertyChanged
     private readonly bool _julian;
     private DateTime? _date;
     private bool _followingToday = true;
+    private bool _edited;
     private bool _invalid;
+    private string _yearInput = string.Empty;
+    private string _numberInput = string.Empty;
 
     public DateLookupViewModel(bool julian)
     {
@@ -32,8 +35,17 @@ public sealed class DateLookupViewModel : INotifyPropertyChanged
         }
     }
     public bool ShowYear => !_julian;
-    public string YearInput { get; set; } = string.Empty;
-    public string NumberInput { get; set; } = string.Empty;
+    public string YearInput
+    {
+        get => _yearInput;
+        set => Edit(ref _yearInput, value, nameof(YearInput));
+    }
+
+    public string NumberInput
+    {
+        get => _numberInput;
+        set => Edit(ref _numberInput, value, nameof(NumberInput));
+    }
     public string Result =>
         _date is { } date
             ? (_julian
@@ -69,12 +81,9 @@ public sealed class DateLookupViewModel : INotifyPropertyChanged
     {
         if (_followingToday)
         {
-            var inputsUnchanged = NumberInput == Result
-                && YearInput == _date?.Year.ToString(CultureInfo.InvariantCulture);
-
             _date = today.Date;
 
-            if (inputsUnchanged)
+            if (!_edited)
             {
                 InitializeInputs();
             }
@@ -85,8 +94,29 @@ public sealed class DateLookupViewModel : INotifyPropertyChanged
 
     private void InitializeInputs()
     {
-        YearInput = (_date ?? DateTime.Today).Year.ToString(CultureInfo.InvariantCulture);
-        NumberInput = Result;
+        _yearInput = (_date ?? DateTime.Today).Year.ToString(CultureInfo.InvariantCulture);
+        _numberInput = _date.HasValue
+            ? Result
+            : string.Empty;
+        _edited = false;
+    }
+
+    private void Edit(ref string field, string value, string property)
+    {
+        if (field == value)
+        {
+            return;
+        }
+
+        field = value;
+        _edited = true;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+        if (_invalid)
+        {
+            _invalid = false;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Error)));
+        }
     }
 
     public void Convert()
