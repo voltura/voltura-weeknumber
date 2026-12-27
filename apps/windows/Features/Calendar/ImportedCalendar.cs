@@ -430,13 +430,17 @@ internal static class CalendarImport
 
                 if (days > 0)
                 {
-                    var end = entry.DtEnd;
+                    // DTSTART and DTEND can be in different time zones. Advancing
+                    // each wall clock independently would change the elapsed time
+                    // after only one of those zones changes its UTC offset.
+                    var duration = entry.EffectiveDuration;
+                    var hasEnd = entry.DtEnd is not null;
 
                     entry.DtStart = origin.AddDays(days);
 
-                    if (end is not null)
+                    if (hasEnd)
                     {
-                        entry.DtEnd = end.AddDays(days);
+                        entry.DtEnd = entry.DtStart.Add(duration);
                     }
                 }
             }

@@ -152,6 +152,19 @@ public sealed class CalendarProjectionTests
     }
 
     [Theory]
+    [InlineData("WEEKLY")]
+    [InlineData("DAILY")]
+    public void AdvancingHistoryKeepsTheOriginalElapsedTimeAcrossZones(string frequency)
+    {
+        var source = Event($"DTEND;TZID=Europe/Stockholm:20260105T110000\nRRULE:FREQ={frequency}",
+            ":20260105T090000Z");
+        var items = Events(source);
+
+        Assert.NotEmpty(items);
+        Assert.All(items, item => Assert.Equal(TimeSpan.FromHours(1), item.End - item.Start));
+    }
+
+    [Theory]
     [InlineData("UNTIL=19900930T000000")]
     [InlineData("COUNT=10001")]
     public void ExpiredRuleDoesNotHideAnAdditionalDateOrMovedInstance(string limit)
