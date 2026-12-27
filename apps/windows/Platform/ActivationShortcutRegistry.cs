@@ -174,6 +174,7 @@ internal sealed class ActivationShortcutRegistry(
 
         // A saved shortcut may be blocked by another app at startup. It must not
         // prevent editing the other shortcut or force it to be re-registered.
+
         if (previousWeek.Shortcut == weekNumber)
         {
             return TryReplace(ActivationTarget.Calendar, calendar);

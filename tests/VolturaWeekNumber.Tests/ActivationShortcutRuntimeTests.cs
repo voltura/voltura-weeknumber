@@ -12,6 +12,44 @@ namespace VolturaWeekNumber.Tests;
 public sealed class ActivationShortcutRuntimeTests(WpfTestFixture fixture)
 {
     [Fact]
+    public async Task UnsavedReplacementCannotStayActiveWhenThePreviousKeyIsUnavailable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        var original = new AppSettings { WeekNumberShortcut = new(false, true, false, false, 0x57) };
+        var replacement = original with { WeekNumberShortcut = new(false, true, false, false, 0x59) };
+        var api = new ActivationShortcutRegistryTests.TestApi { BlockedKey = 0x57 };
+        using var store = new SettingsStore(root);
+        NativeTray? tray = null;
+        Task operation = Task.CompletedTask;
+
+        try
+        {
+            await store.SaveAsync(original);
+
+            using var busy = File.OpenRead(store.FilePath);
+
+            fixture.Run(() =>
+            {
+                tray = new NativeTray(promoteVisibility: false, hotKeyApi: api);
+                tray.ConfigureActivationShortcuts(original.WeekNumberShortcut, null);
+                Assert.Empty(api.Active);
+                operation = new SettingsCommitter(store, tray, isolated: true).CommitAsync(replacement);
+            });
+
+            var failure = await Record.ExceptionAsync(() => operation);
+
+            Assert.True(failure is IOException or UnauthorizedAccessException);
+            Assert.Equal(original, store.Current);
+            Assert.Empty(api.Active);
+        }
+        finally
+        {
+            fixture.Run(() => tray?.Dispose());
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public async Task ImmediateShortcutSavePreservesDraftAndActivatesNamedPagesInEveryWindowState()
     {
         var root = Path.Combine(

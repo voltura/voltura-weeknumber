@@ -36,7 +36,9 @@ internal sealed class SettingsCommitter(SettingsStore settings, NativeTray tray,
         {
             if (shortcutsChanged)
             {
-                _ = tray.TryReplaceShortcuts(
+                // A previously saved key can be unavailable. Restore its configured
+                // value without leaving an uncommitted replacement active.
+                tray.ConfigureActivationShortcuts(
                     previous.WeekNumberShortcut,
                     previous.CalendarShortcut
                 );

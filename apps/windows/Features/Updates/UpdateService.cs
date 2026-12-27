@@ -57,25 +57,10 @@ internal sealed class UpdateService : IAsyncDisposable
             Timeout = TimeSpan.FromMinutes(5),
         };
 
-        using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VolturaWeekNumber"
-        );
-        var location = key?.GetValue("InstallLocation") as string;
+        var registration = ReadRegistration(paths);
 
-        Eligible =
-            eligible
-            ?? (
-                !paths.Portable
-                && !paths.Isolated
-                && location is not null
-                && Path.GetFullPath(location)
-                    .TrimEnd(Path.DirectorySeparatorChar)
-                    .Equals(
-                        AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar),
-                        StringComparison.OrdinalIgnoreCase
-                    )
-            );
-        _full = full ?? (key?.GetValue("PackageVariant") as string == "full");
+        Eligible = eligible ?? registration.Eligible;
+        _full = full ?? registration.Full;
 
         using var resource = Assembly
             .GetExecutingAssembly()
@@ -90,13 +75,53 @@ internal sealed class UpdateService : IAsyncDisposable
         );
 
         _publicKey = publicKey ?? reader.ReadToEnd();
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VolturaWeekNumber/1.0");
+
+        var productVersion = _current.Build < 0
+            ? _current.ToString(2)
+            : _current.ToString(3);
+
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"VolturaWeekNumber/{productVersion}");
 
         if (!Eligible)
         {
             _state = new(UpdateStatus.ManualUpdates);
         }
     }
+
+    private static (bool Eligible, bool Full) ReadRegistration(AppPaths paths)
+    {
+        if (paths.Portable || paths.Isolated)
+        {
+            return default;
+        }
+
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VolturaWeekNumber"
+            );
+            var location = key?.GetValue("InstallLocation") as string;
+
+            return (
+                IsRegisteredLocation(location, AppContext.BaseDirectory),
+                key?.GetValue("PackageVariant") as string == "full"
+            );
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or System.Security.SecurityException or ArgumentException or NotSupportedException)
+        {
+            // A damaged or inaccessible uninstall registration only prevents automatic updates.
+
+            return default;
+        }
+    }
+
+    internal static bool IsRegisteredLocation(string? location, string directory) =>
+        !string.IsNullOrWhiteSpace(location)
+        && Path.IsPathFullyQualified(location)
+        && !location.Contains('\0')
+        && Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar)
+            .Equals(directory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
 
     public void Start(bool automatic)
     {
@@ -145,6 +170,7 @@ internal sealed class UpdateService : IAsyncDisposable
 
         var token = timeout.Token;
         var failure = UpdateStatus.UpdateCheckFailed;
+        var replacing = false;
 
         try
         {
@@ -208,10 +234,7 @@ internal sealed class UpdateService : IAsyncDisposable
 
                 if (
                     uri.Host != "github.com"
-                    || !uri.AbsolutePath.StartsWith(
-                        "/voltura/voltura-weeknumber/releases/download/",
-                        StringComparison.Ordinal
-                    )
+                    || uri.AbsolutePath != $"/voltura/voltura-weeknumber/releases/download/{tag}/{name}"
                 )
                 {
                     throw new InvalidDataException("Unexpected release origin.");
@@ -247,6 +270,7 @@ internal sealed class UpdateService : IAsyncDisposable
             Directory.CreateDirectory(_pending);
             // One package, with the manifest as its commit marker. Invalidate before replacement.
             File.Delete(Path.Combine(_pending, "manifest.json"));
+            replacing = true;
             DiscardPending();
 
             var part = Path.Combine(_pending, "installer.pending");
@@ -292,6 +316,7 @@ internal sealed class UpdateService : IAsyncDisposable
                 Path.Combine(_pending, "manifest.json"),
                 true
             );
+            replacing = false;
             SetState(UpdateStatus.Ready, installer);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
@@ -301,6 +326,11 @@ internal sealed class UpdateService : IAsyncDisposable
         }
         finally
         {
+            if (replacing)
+            {
+                DiscardPending();
+            }
+
             _gate.Release();
         }
     }
@@ -389,7 +419,9 @@ internal sealed class UpdateService : IAsyncDisposable
 
     public async Task<bool> InstallAsync()
     {
-        if (!Eligible || State.Busy || !await _gate.WaitAsync(0, _stop.Token))
+        var ready = State;
+
+        if (!Eligible || !ready.Ready || !await _gate.WaitAsync(0, _stop.Token))
         {
             return false;
         }
@@ -398,12 +430,25 @@ internal sealed class UpdateService : IAsyncDisposable
 
         try
         {
+            if (!ReferenceEquals(State, ready))
+            {
+                return false;
+            }
+
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             SetState(UpdateStatus.Installing);
 
+            // Hold the announced package read-only across both verification and launch.
+
+            await using var package = File.OpenRead(ready.Installer!);
             var installer =
                 await ReadPendingAsync(_stop.Token)
                 ?? throw new InvalidDataException("No newer cached update.");
+
+            if (installer != ready.Installer)
+            {
+                throw new InvalidDataException("Cached update changed.");
+            }
 
             failure = UpdateStatus.UpdateInstallFailed;
             // Keep the gate until setup exits so checks cannot replace its files while it runs.
@@ -455,6 +500,7 @@ internal sealed class UpdateService : IAsyncDisposable
 
             var paths = Directory
                 .EnumerateFiles(_pending, "VolturaWeekNumber-Setup-*.exe")
+                .Where(path => IsInstaller(Path.GetFileName(path)))
                 .Concat(MetadataFiles.Select(name => Path.Combine(_pending, name)));
 
             foreach (var path in paths)
@@ -475,12 +521,29 @@ internal sealed class UpdateService : IAsyncDisposable
         }
     }
 
+    private static bool IsInstaller(string name)
+    {
+        const string prefix = "VolturaWeekNumber-Setup-";
+        const string standard = "-win-x64.exe";
+        const string full = "-win-x64-full.exe";
+        var suffix = name.EndsWith(full, StringComparison.OrdinalIgnoreCase)
+            ? full
+            : standard;
+
+        return name.Length > prefix.Length + suffix.Length
+            && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            && UpdateVerifier.TryVersion(name[prefix.Length..^suffix.Length], out _);
+    }
+
     private async Task<HttpResponseMessage> GetAsync(Uri uri, CancellationToken token)
     {
         for (var redirects = 0; redirects < 4; redirects++)
         {
             if (
                 uri.Scheme != "https"
+                || !uri.IsDefaultPort
+                || uri.UserInfo.Length != 0
                 || (
                     uri.Host
                     is not (

@@ -21,6 +21,150 @@ public sealed class UpdateServiceTests(WpfTestFixture fixture) : IDisposable
     );
 
     [Fact]
+    public void DamagedInstallRegistrationFallsBackToManualUpdates()
+    {
+        var baseDirectory = Path.GetFullPath(".");
+
+        Assert.False(UpdateService.IsRegisteredLocation("", baseDirectory));
+        Assert.False(UpdateService.IsRegisteredLocation(".", baseDirectory));
+        Assert.False(UpdateService.IsRegisteredLocation(baseDirectory + "\0", baseDirectory));
+        Assert.True(UpdateService.IsRegisteredLocation(
+            baseDirectory.ToUpperInvariant() + Path.DirectorySeparatorChar, baseDirectory));
+    }
+
+    [Fact]
+    public async Task FailedRecheckCannotLaunchThePreviousDownload()
+    {
+        using var key = RSA.Create(2048);
+        var handler = new ReleaseHandler(key);
+        var launched = false;
+        await using var service = new UpdateService(
+            new(_root, false, true), handler, key.ExportSubjectPublicKeyInfoPem(), true, false,
+            current: new(1, 0, 0),
+            install: (_, _) =>
+            {
+                launched = true;
+
+                return Task.CompletedTask;
+            }
+        );
+
+        await service.CheckAsync();
+        Assert.True(service.State.Ready);
+        handler.Failure = "offline";
+        await service.CheckAsync();
+        Assert.False(await service.InstallAsync());
+        Assert.False(launched);
+        Assert.Equal(UpdateStatus.UpdateCheckFailed, service.State.Status);
+    }
+
+    [Fact]
+    public async Task InstallerIsHeldReadOnlyThroughSetupAndReleasedAfterCancel()
+    {
+        using var key = RSA.Create(2048);
+        await using var service = new UpdateService(
+            new(_root, false, true), new ReleaseHandler(key), key.ExportSubjectPublicKeyInfoPem(), true, false,
+            current: new(1, 0, 0),
+            install: (path, _) =>
+            {
+                using (var reader = File.OpenRead(path))
+                {
+                    Assert.Equal(3, reader.Length);
+                }
+
+                Assert.Throws<IOException>(() =>
+                {
+                    using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                });
+
+                return Task.CompletedTask;
+            }
+        );
+
+        await service.CheckAsync();
+        Assert.True(await service.InstallAsync());
+
+        using var file = File.Open(service.State.Installer!, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        Assert.Equal(3, file.Length);
+    }
+
+    [Fact]
+    public async Task CacheCleanupPreservesLookalikesAndRemovesExactSetupVariants()
+    {
+        var pending = Path.Combine(_root, "Updates", "pending");
+        var unrelated = Path.Combine(pending, "VolturaWeekNumber-Setup-backup.exe");
+        var full = Path.Combine(pending, "VolturaWeekNumber-Setup-1.0.0-win-x64-full.exe");
+        var standard = Path.Combine(pending, "VolturaWeekNumber-Setup-1.2.3-win-x64.exe");
+
+        Directory.CreateDirectory(pending);
+
+        foreach (var file in new[] { unrelated, full, standard })
+        {
+            await File.WriteAllTextAsync(file, "sample", TestContext.Current.CancellationToken);
+        }
+
+        await using var service = new UpdateService(new(_root, false, true), eligible: true);
+
+        await service.RestorePendingAsync();
+        Assert.True(File.Exists(unrelated));
+        Assert.False(File.Exists(full));
+        Assert.False(File.Exists(standard));
+    }
+
+    [Theory]
+    [InlineData("corrupt")]
+    [InlineData("oversized")]
+    public async Task AFailedInstallerDownloadDoesNotRetainPartialData(string failure)
+    {
+        using var key = RSA.Create(2048);
+        await using var service = new UpdateService(
+            new(_root, false, true), new ReleaseHandler(key, failure), key.ExportSubjectPublicKeyInfoPem(), true, false,
+            current: new(1, 0, 0)
+        );
+
+        await service.CheckAsync();
+        Assert.False(service.State.Ready);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "Updates", "pending")));
+    }
+
+    [Fact]
+    public async Task UpdateRequestsUseTheRunningProductVersion()
+    {
+        using var key = RSA.Create(2048);
+        var handler = new ReleaseHandler(key);
+        await using var service = new UpdateService(
+            new(_root, false, true), handler, key.ExportSubjectPublicKeyInfoPem(), true, false,
+            current: new(2, 1, 3, 0)
+        );
+
+        await service.CheckAsync();
+        Assert.Equal("VolturaWeekNumber/2.1.3", handler.UserAgent);
+    }
+
+    [Theory]
+    [InlineData("wrong-tag")]
+    [InlineData("wrong-filename")]
+    [InlineData("nonstandard-port")]
+    [InlineData("userinfo")]
+    [InlineData("redirect-port")]
+    public async Task OnlyExactReleaseAssetsAndAllowedOriginsAreRequested(string failure)
+    {
+        using var key = RSA.Create(2048);
+        var handler = new ReleaseHandler(key, failure);
+        await using var service = new UpdateService(
+            new(_root, false, true), handler, key.ExportSubjectPublicKeyInfoPem(), true, false,
+            current: new(1, 0, 0)
+        );
+
+        await service.CheckAsync();
+        Assert.Equal(UpdateStatus.UpdateDownloadFailed, service.State.Status);
+        Assert.Equal(failure == "redirect-port"
+            ? 2
+            : 1, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task RechecksReuseReadyInstallerButDownloadNewerOrMissingPackages()
     {
         using var key = RSA.Create(2048);
@@ -671,6 +815,7 @@ public sealed class UpdateServiceTests(WpfTestFixture fixture) : IDisposable
         private byte[] _manifest = [];
         private byte[] _signature = [];
         public string Failure { get; set; }
+        public string? UserAgent { get; private set; }
         public List<string> Requests { get; } = [];
         public List<int> RequestThreads { get; } = [];
         public ReleaseHandler(RSA key, string failure = "")
@@ -714,8 +859,18 @@ public sealed class UpdateServiceTests(WpfTestFixture fixture) : IDisposable
 
             var name = Path.GetFileName(request.RequestUri!.AbsolutePath);
 
+            UserAgent = request.Headers.UserAgent.ToString();
             Requests.Add(name);
             RequestThreads.Add(Environment.CurrentManagedThreadId);
+
+            if (Failure == "redirect-port" && name.EndsWith(".json", StringComparison.Ordinal)
+                && request.RequestUri.IsDefaultPort)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+                {
+                    Headers = { Location = new Uri($"https://release-assets.githubusercontent.com:9443/{name}") }
+                });
+            }
 
             byte[] body;
 
@@ -732,9 +887,7 @@ public sealed class UpdateServiceTests(WpfTestFixture fixture) : IDisposable
                             assets = new[] { Installer, Installer.Replace(".exe", "-full.exe", StringComparison.Ordinal), $"VolturaWeekNumber-Update-{_version}.json", $"VolturaWeekNumber-Update-{_version}.sig", }.Select(asset => new
                             {
                                 name = asset,
-                                browser_download_url = $"https://{(Failure == "bad-origin"
-                            ? "example.com"
-                            : "github.com")}/voltura/voltura-weeknumber/releases/download/v{_version}/{asset}",
+                                browser_download_url = AssetUrl(asset),
                             }).ToArray(),
                         });
             }
@@ -761,6 +914,25 @@ public sealed class UpdateServiceTests(WpfTestFixture fixture) : IDisposable
             return Task.FromResult(
                 new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) }
             );
+        }
+
+        private string AssetUrl(string name)
+        {
+            var origin = Failure switch
+            {
+                "bad-origin" => "example.com",
+                "nonstandard-port" => "github.com:9443",
+                "userinfo" => "test@github.com",
+                _ => "github.com",
+            };
+            var tag = Failure == "wrong-tag"
+                ? "0.9.9"
+                : _version;
+            var prefix = Failure == "wrong-filename"
+                ? "backup-"
+                : "";
+
+            return $"https://{origin}/voltura/voltura-weeknumber/releases/download/v{tag}/{prefix}{name}";
         }
     }
 

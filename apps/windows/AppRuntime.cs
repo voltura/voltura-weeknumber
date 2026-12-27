@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using VolturaWeekNumber.Features.Calendar;
 using VolturaWeekNumber.Features.Icon;
+using VolturaWeekNumber.Features.Localization;
 using VolturaWeekNumber.Features.Settings;
 using VolturaWeekNumber.Features.Updates;
 using VolturaWeekNumber.Platform;
@@ -291,6 +292,16 @@ internal sealed partial class AppRuntime : IAsyncDisposable
 
                 CultureInfo.CurrentCulture.ClearCachedData();
                 TimeZoneInfo.ClearCachedData();
+
+                if (_settings.Current.Language == "system"
+                    && LanguageCatalog.Resolve("system", CultureInfo.CurrentUICulture).CultureName != Strings.Current.Culture.Name)
+                {
+                    Strings.Current.SetLanguage("system");
+                    _model?.Editor.RefreshLabels();
+                    _tray.RebuildMenu();
+                    _window?.UpdateState(_updates.State, _updates.Eligible);
+                }
+
                 ThemeManager.Apply(_settings.Current.Theme);
                 Refresh(true);
 

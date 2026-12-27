@@ -166,10 +166,6 @@ internal sealed partial class AppRuntime
         ActivationShortcut? shortcut
     )
     {
-        var previous = target == ActivationTarget.WeekNumber
-            ? _settings.Current.WeekNumberShortcut
-            : _settings.Current.CalendarShortcut;
-
         if (!_tray.TryReplaceShortcut(target, shortcut))
         {
             Model.Status = Strings.Current["ShortcutConflict"];
@@ -189,7 +185,10 @@ internal sealed partial class AppRuntime
         }
         catch
         {
-            _ = _tray.TryReplaceShortcut(target, previous);
+            _tray.ConfigureActivationShortcuts(
+                _settings.Current.WeekNumberShortcut,
+                _settings.Current.CalendarShortcut
+            );
 
             throw;
         }

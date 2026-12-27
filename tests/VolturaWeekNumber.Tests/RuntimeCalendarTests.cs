@@ -14,6 +14,73 @@ public sealed class RuntimeCalendarTests(WpfTestFixture fixture)
     private static readonly int[] RefreshYears = [1800, 2026, 1800, 2026];
 
     [Fact]
+    public async Task WindowsLanguageRefreshUpdatesLiveLabelsAndKeepsTheDraft()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        AppRuntime? runtime = null;
+        Task operation = Task.CompletedTask;
+
+        try
+        {
+            fixture.Run(() =>
+            {
+                var previous = CultureInfo.CurrentUICulture;
+
+                try
+                {
+                    CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+                    runtime = new AppRuntime(new(root, false, true));
+                    operation = runtime.StartAsync(true);
+                }
+                finally
+                {
+                    CultureInfo.CurrentUICulture = previous;
+                }
+            });
+            await operation;
+            fixture.Run(() =>
+            {
+                var previous = CultureInfo.CurrentUICulture;
+
+                try
+                {
+                    var editor = runtime!.Model.Editor;
+
+                    Assert.Equal("en-GB", Strings.Current.Culture.Name);
+                    editor.Theme = "dark";
+                    CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("sv-SE");
+                    typeof(AppRuntime).GetMethod("QueueRefresh", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(runtime, null);
+                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    Assert.Equal("sv-SE", Strings.Current.Culture.Name);
+                    Assert.Equal(Strings.Current["Light"], editor.Themes[1].Label);
+                    Assert.Equal("dark", editor.Theme);
+                    Assert.True(editor.HasChanges);
+                    Assert.False(runtime.IsWindowCreated);
+                }
+                finally
+                {
+                    CultureInfo.CurrentUICulture = previous;
+                }
+            });
+        }
+        finally
+        {
+            fixture.Run(() =>
+            {
+                operation = runtime?.DisposeAsync().AsTask() ?? Task.CompletedTask;
+                Strings.Current.SetLanguage("en");
+            });
+            await operation;
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task UnsupportedRegionalDateKeepsTrayAndTimerAliveAndRecovers()
     {
         var root = Path.Combine(

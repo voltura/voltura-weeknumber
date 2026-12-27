@@ -20,6 +20,7 @@ internal sealed class SingleInstance : IDisposable
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(isolatedDirectory)).ToUpperInvariant())));
 
         // Publish the signal endpoint before another launch can find the mutex.
+
         _activation = new EventWaitHandle(
             false,
             EventResetMode.AutoReset,
