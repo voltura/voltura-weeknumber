@@ -13,7 +13,8 @@ public sealed record ActivationShortcut(
 
     public bool IsValid =>
         (Windows || Control || Alt || Shift)
-        && VirtualKey is >= 1 and <= 0xFE
+        // VK_CANCEL is a keyboard key, the other low values are mouse buttons or reserved.
+        && VirtualKey is 0x03 or >= 0x08 and <= 0xFE
         && VirtualKey != F12
         && !IsModifier(VirtualKey)
         && !(Shift && !Windows && !Control && !Alt && VirtualKey == Tab);

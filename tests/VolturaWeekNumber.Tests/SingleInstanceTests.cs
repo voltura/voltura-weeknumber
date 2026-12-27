@@ -6,6 +6,40 @@ namespace VolturaWeekNumber.Tests;
 public sealed class SingleInstanceTests
 {
     [Fact]
+    public void ExitingSecondLaunchDoesNotKeepADeadProfileAlive()
+    {
+        var profile = NewProfile();
+        var first = new SingleInstance(profile);
+        using var second = new SingleInstance(profile);
+
+        Assert.True(first.IsFirst);
+        Assert.False(second.IsFirst);
+        first.Dispose();
+
+        using var restart = new SingleInstance(profile);
+
+        Assert.True(restart.IsFirst);
+    }
+
+    [Fact]
+    public async Task InstanceMayShutDownOnADifferentThread()
+    {
+        var profile = NewProfile();
+        var owner = new SingleInstance(profile);
+
+        await Task.Factory.StartNew(
+            owner.Dispose,
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default
+        );
+
+        using var restart = new SingleInstance(profile);
+
+        Assert.True(restart.IsFirst);
+    }
+
+    [Fact]
     public void IsolatedProfileStartsWhileNormalInstanceMutexExists()
     {
         using var normal = new Mutex(true, @"Local\VolturaWeekNumber", out var created);

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -9,6 +10,7 @@ public sealed class SettingsStore(string directory) : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -17,9 +19,20 @@ public sealed class SettingsStore(string directory) : IDisposable
     public AppSettings Current { get; private set; } = new();
     public async Task LoadAsync()
     {
-        if (File.Exists(FilePath))
+        await _gate.WaitAsync();
+
+        try
         {
             Current = await ReadAsync(FilePath);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // A missing file is normal on first use. Access errors must enter recovery.
+            Current = new();
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 
@@ -59,9 +72,17 @@ public sealed class SettingsStore(string directory) : IDisposable
             throw new InvalidDataException("Settings file is too large.");
         }
 
-        var settings =
-            JsonSerializer.Deserialize<AppSettings>(bytes.AsSpan(0, count), JsonOptions)
-            ?? throw new InvalidDataException("Settings file is empty.");
+        var start = bytes.AsSpan(0, count).StartsWith(Encoding.UTF8.Preamble)
+            ? Encoding.UTF8.Preamble.Length
+            : 0;
+        var content = JsonSerializer.Deserialize<JsonElement>(bytes.AsSpan(start, count - start), JsonOptions);
+
+        if (content.ValueKind != JsonValueKind.Object || content.GetPropertyCount() == 0)
+        {
+            throw new InvalidDataException("Settings must contain a nonempty object.");
+        }
+
+        var settings = content.Deserialize<AppSettings>(JsonOptions)!;
 
         settings.Validate();
 

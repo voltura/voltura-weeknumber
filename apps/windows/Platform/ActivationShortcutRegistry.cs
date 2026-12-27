@@ -56,6 +56,7 @@ internal sealed class ActivationShortcutRegistry(
         [ActivationTarget.Calendar] = new(),
     };
     private bool _disposed;
+    private bool _probeRegistered;
 
     internal event Action<ActivationTarget>? Activated;
 
@@ -72,9 +73,9 @@ internal sealed class ActivationShortcutRegistry(
             return;
         }
 
-        foreach (var (target, registration) in _registrations)
+        if (!ReleasePair())
         {
-            Unregister(target, registration);
+            return;
         }
 
         _registrations[ActivationTarget.WeekNumber] = new(weekNumber);
@@ -102,14 +103,14 @@ internal sealed class ActivationShortcutRegistry(
             return true;
         }
 
-        if (!hotKeys.Register(window, ProbeId, Modifiers(shortcut), (uint)shortcut.VirtualKey))
+        if (!ReleaseProbe() || !hotKeys.Register(window, ProbeId, Modifiers(shortcut), (uint)shortcut.VirtualKey))
         {
             return false;
         }
 
-        _ = hotKeys.Unregister(window, ProbeId);
+        _probeRegistered = true;
 
-        return true;
+        return ReleaseProbe();
     }
 
     internal bool TryReplace(ActivationTarget target, ActivationShortcut? shortcut)
@@ -130,12 +131,10 @@ internal sealed class ActivationShortcutRegistry(
             return registered;
         }
 
-        if (!IsAvailable(target, shortcut))
+        if (!IsAvailable(target, shortcut) || !Unregister(target, current))
         {
             return false;
         }
-
-        Unregister(target, current);
 
         if (shortcut is not null && !Register(target, shortcut))
         {
@@ -173,8 +172,22 @@ internal sealed class ActivationShortcutRegistry(
             return true;
         }
 
-        Unregister(ActivationTarget.WeekNumber, previousWeek);
-        Unregister(ActivationTarget.Calendar, previousCalendar);
+        // A saved shortcut may be blocked by another app at startup. It must not
+        // prevent editing the other shortcut or force it to be re-registered.
+        if (previousWeek.Shortcut == weekNumber)
+        {
+            return TryReplace(ActivationTarget.Calendar, calendar);
+        }
+
+        if (previousCalendar.Shortcut == calendar)
+        {
+            return TryReplace(ActivationTarget.WeekNumber, weekNumber);
+        }
+
+        if (!ReleasePair())
+        {
+            return false;
+        }
 
         var weekRegistered = weekNumber is not null
             && Register(ActivationTarget.WeekNumber, weekNumber);
@@ -228,7 +241,7 @@ internal sealed class ActivationShortcutRegistry(
             _ => (ActivationTarget?)null,
         };
 
-        if (target is not { } value || !_registrations[value].Registered)
+        if (_disposed || target is not { } value || !_registrations[value].Registered)
         {
             return false;
         }
@@ -262,13 +275,37 @@ internal sealed class ActivationShortcutRegistry(
             (uint)shortcut.VirtualKey
         );
 
-    private void Unregister(ActivationTarget target, Registration registration)
+    private bool ReleaseProbe()
     {
-        if (registration.Registered)
-        {
-            _ = hotKeys.Unregister(window, Id(target));
-        }
+        _probeRegistered = _probeRegistered && !hotKeys.Unregister(window, ProbeId);
+
+        return !_probeRegistered;
     }
+
+    private bool ReleasePair()
+    {
+        var week = _registrations[ActivationTarget.WeekNumber];
+
+        if (!Unregister(ActivationTarget.WeekNumber, week))
+        {
+            return false;
+        }
+
+        if (Unregister(ActivationTarget.Calendar, _registrations[ActivationTarget.Calendar]))
+        {
+            return true;
+        }
+
+        if (week.Registered && !Register(ActivationTarget.WeekNumber, week.Shortcut!))
+        {
+            _registrations[ActivationTarget.WeekNumber] = week with { Registered = false };
+        }
+
+        return false;
+    }
+
+    private bool Unregister(ActivationTarget target, Registration registration) =>
+        !registration.Registered || hotKeys.Unregister(window, Id(target));
 
     private static int Id(ActivationTarget target) => target == ActivationTarget.WeekNumber
         ? WeekNumberId
@@ -297,10 +334,11 @@ internal sealed class ActivationShortcutRegistry(
         }
 
         _disposed = true;
+        _ = ReleaseProbe();
 
         foreach (var (target, registration) in _registrations)
         {
-            Unregister(target, registration);
+            _ = Unregister(target, registration);
         }
     }
 

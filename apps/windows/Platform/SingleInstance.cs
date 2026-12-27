@@ -10,6 +10,7 @@ internal sealed class SingleInstance : IDisposable
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _activation;
     private RegisteredWaitHandle? _wait;
+    private bool _disposed;
     public bool IsFirst { get; }
     public SingleInstance(string? isolatedDirectory = null)
     {
@@ -18,17 +19,21 @@ internal sealed class SingleInstance : IDisposable
             : "-Isolated-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(isolatedDirectory)).ToUpperInvariant())));
 
-        _mutex = new Mutex(true, MutexName + suffix, out var created);
-        IsFirst = created;
+        // Publish the signal endpoint before another launch can find the mutex.
         _activation = new EventWaitHandle(
             false,
             EventResetMode.AutoReset,
             ActivationEventName + suffix
         );
+        // Only the lifetime of the named object matters. Thread ownership would
+        // require disposal on the same thread that ran this constructor.
+        _mutex = new Mutex(false, MutexName + suffix, out var created);
+        IsFirst = created;
 
         if (!created)
         {
             _activation.Set();
+            Dispose();
         }
     }
 
@@ -43,14 +48,14 @@ internal sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        _wait?.Unregister(null);
-        _activation.Dispose();
-
-        if (IsFirst)
+        if (_disposed)
         {
-            _mutex.ReleaseMutex();
+            return;
         }
 
+        _disposed = true;
+        _wait?.Unregister(null);
+        _activation.Dispose();
         _mutex.Dispose();
     }
 }

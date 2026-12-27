@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using VolturaWeekNumber.Features.Settings;
 using Xunit;
@@ -11,6 +12,57 @@ public sealed class SettingsTests : IDisposable
         "VolturaWeekNumber-tests",
         Guid.NewGuid().ToString("N")
     );
+
+    [Fact]
+    public async Task Utf8BomFromWindowsEditorKeepsPreferences()
+    {
+        using var store = new SettingsStore(_directory);
+
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(
+            store.FilePath,
+            """{"Schema":1,"Language":"sv","AutomaticUpdates":false}""",
+            Encoding.UTF8,
+            TestContext.Current.CancellationToken
+        );
+        await store.LoadAsync();
+        Assert.Equal("sv", store.Current.Language);
+        Assert.False(store.Current.AutomaticUpdates);
+    }
+
+    [Theory]
+    [InlineData("""{"Schema":1,"AutomaticUpdates":false,"AutomaticUpdates":true}""")]
+    [InlineData("""{"Schema":1,"Calendar":{"Mode":1,"Mode":0}}""")]
+    public async Task AmbiguousBackupCannotSilentlyOverridePreferences(string json)
+    {
+        using var store = new SettingsStore(_directory);
+
+        await store.SaveAsync(new() { AutomaticUpdates = false });
+        await File.WriteAllTextAsync(store.FilePath, json, TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<JsonException>(store.LoadAsync);
+        Assert.False(store.Current.AutomaticUpdates);
+    }
+
+    [Fact]
+    public async Task EmptyObjectIsNotASettingsBackup()
+    {
+        using var store = new SettingsStore(_directory);
+
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(store.FilePath, "{ }", TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidDataException>(() => SettingsStore.ReadAsync(store.FilePath));
+    }
+
+    [Fact]
+    public async Task DirectoryAtSettingsPathIsNotANewInstallation()
+    {
+        using var store = new SettingsStore(_directory);
+
+        await store.LoadAsync();
+        Assert.Equal(new AppSettings(), store.Current);
+        Directory.CreateDirectory(store.FilePath);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(store.LoadAsync);
+    }
 
     [Fact]
     public async Task RoundTripPreservesAllSettings()
@@ -85,6 +137,8 @@ public sealed class SettingsTests : IDisposable
 
     public static TheoryData<ActivationShortcut> InvalidShortcuts =>
     [
+        new ActivationShortcut(false, true, false, false, 0x01),
+        new ActivationShortcut(false, false, true, false, 0x06),
         new ActivationShortcut(false, false, false, false, 0x57),
         new ActivationShortcut(false, true, false, false, 0),
         new ActivationShortcut(false, true, false, false, 0x11),
