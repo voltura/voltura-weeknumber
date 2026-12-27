@@ -174,6 +174,18 @@ public sealed class LocalizationTests
         Assert.Throws<InvalidDataException>(() => new AppSettings { Language = language! }.Validate());
 
     [Fact]
+    public void BrazilianPortugueseUsesConsistentFileAndShortcutActions()
+    {
+        var strings = new Strings();
+
+        strings.SetLanguage("pt-BR");
+
+        Assert.Contains("arquivo", strings["CalendarExportFailed"], StringComparison.Ordinal);
+        Assert.StartsWith(strings["ShortcutSave"], strings["Save"], StringComparison.Ordinal);
+        Assert.StartsWith("Pressione", strings["ShortcutPrompt"], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EastAsianWeekPhrasesAndMissingWeekKeepNaturalOrder()
     {
         var strings = new Strings();

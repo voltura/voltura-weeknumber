@@ -108,7 +108,7 @@ internal static class Swedish
             ["ShortcutPrompt"] = "Tryck på en tangentkombination för att ändra kortkommandot",
             ["ShortcutReset"] = "Återställ",
             ["ShortcutClear"] = "Rensa",
-            ["ShortcutConflict"] = "Det här kortkommandot används redan av ett annat verktyg.",
+            ["ShortcutConflict"] = "Det här kortkommandot används redan.",
             ["ShortcutInvalid"] = "Ogiltigt kortkommando",
             ["ShortcutKeyBackspace"] = "Backsteg",
             ["ShortcutSave"] = "Spara",

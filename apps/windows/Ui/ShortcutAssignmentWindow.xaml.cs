@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Markup;
@@ -45,7 +44,7 @@ public partial class ShortcutAssignmentWindow : Window
         Loaded += OnLoaded;
         Activated += OnActivated;
         Deactivated += OnDeactivated;
-        Closing += OnClosing;
+        Closed += OnClosed;
         RefreshState();
         WindowWorkAreaPlacement.KeepVisibleAfterDisplayChanges(this);
     }
@@ -66,7 +65,7 @@ public partial class ShortcutAssignmentWindow : Window
 
         try
         {
-            _hook = _hookFactory(HandleKeyChanged);
+            _hook ??= _hookFactory(HandleKeyChanged);
             _hook.Active = IsActive;
             _ = CaptureSurface.Focus();
         }
@@ -82,6 +81,7 @@ public partial class ShortcutAssignmentWindow : Window
         if (_hook is not null)
         {
             _hook.Active = true;
+            RefreshState();
         }
     }
 
@@ -106,7 +106,11 @@ public partial class ShortcutAssignmentWindow : Window
 
         if (!pressed)
         {
-            _captureState.KeyUp(virtualKey);
+            if (!_captureState.KeyUp(virtualKey))
+            {
+                return false;
+            }
+
             RefreshState();
 
             return true;
@@ -124,6 +128,9 @@ public partial class ShortcutAssignmentWindow : Window
             var direction = _captureState.ShiftDown
                 ? FocusNavigationDirection.Previous
                 : FocusNavigationDirection.Next;
+
+            _captureState.Navigate(virtualKey);
+            RefreshState();
 
             if (Keyboard.FocusedElement is UIElement focused)
             {
@@ -143,9 +150,15 @@ public partial class ShortcutAssignmentWindow : Window
             return false;
         }
 
-        _explicitlyCleared = false;
-        _captureState.KeyDown(virtualKey);
-        RefreshState();
+        if (_captureState.KeyDown(virtualKey))
+        {
+            if (!ActivationShortcut.IsModifier(virtualKey))
+            {
+                _explicitlyCleared = false;
+            }
+
+            RefreshState();
+        }
 
         return true;
     }
@@ -173,6 +186,8 @@ public partial class ShortcutAssignmentWindow : Window
 
     private void Save()
     {
+        RefreshState();
+
         if (!SaveButton.IsEnabled)
         {
             return;
@@ -188,9 +203,8 @@ public partial class ShortcutAssignmentWindow : Window
         var complete = candidate is { IsValid: true };
         var invalid = candidate is { IsValid: false };
         var conflict = complete && !_isAvailable(_target, candidate);
-        var cleared = candidate is null && _explicitlyCleared && _initial is not null;
+        var cleared = _captureState.Preview.Count == 0 && _explicitlyCleared && _initial is not null;
 
-        KeyTiles.ItemsSource = null;
         KeyTiles.ItemsSource = _captureState.Preview;
         KeyTiles.Tag = invalid;
         System.Windows.Automation.AutomationProperties.SetName(
@@ -215,7 +229,7 @@ public partial class ShortcutAssignmentWindow : Window
         SaveButton.IsEnabled = cleared || (candidate != _initial && complete && !conflict);
     }
 
-    private void OnClosing(object? sender, CancelEventArgs args)
+    private void OnClosed(object? sender, EventArgs args)
     {
         _hook?.Dispose();
         _hook = null;

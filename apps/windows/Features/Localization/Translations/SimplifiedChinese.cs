@@ -108,7 +108,7 @@ internal static class SimplifiedChinese
             ["ShortcutPrompt"] = "按下组合键以更改此快捷键",
             ["ShortcutReset"] = "重置",
             ["ShortcutClear"] = "清除",
-            ["ShortcutConflict"] = "此快捷键已被其他实用工具使用。",
+            ["ShortcutConflict"] = "此快捷键已被占用。",
             ["ShortcutInvalid"] = "无效的快捷键",
             ["ShortcutKeyBackspace"] = "退格",
             ["ShortcutSave"] = "保存",

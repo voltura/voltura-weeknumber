@@ -108,7 +108,7 @@ internal static class Polish
             ["ShortcutPrompt"] = "Naciśnij kombinację klawiszy, aby zmienić ten skrót",
             ["ShortcutReset"] = "Resetuj",
             ["ShortcutClear"] = "Wyczyść",
-            ["ShortcutConflict"] = "Ten skrót jest już używany przez inne narzędzie.",
+            ["ShortcutConflict"] = "Ten skrót jest już używany.",
             ["ShortcutInvalid"] = "Nieprawidłowy skrót",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Zapisz",

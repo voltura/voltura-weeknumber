@@ -319,9 +319,18 @@ public sealed class PreferencesUiTests(WpfTestFixture fixture)
                     Assert.InRange(offsetPixels, 0, 0.500001);
                 }
 
-                model.Editor.WeekNumberShortcut = new(true, true, false, false, 0x57);
+                model.Editor.WeekNumberShortcut = new(true, true, false, true, 0x57);
+                model.Editor.CalendarShortcut = new(true, false, false, true, 0x43);
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
                 window.UpdateLayout();
+
+                foreach (var button in buttons)
+                {
+                    var shift = Descendants(button).OfType<TextBlock>()
+                        .Single(item => item.DataContext is ShortcutKeyPart { Large: true });
+
+                    Assert.Equal(17, shift.FontSize);
+                }
 
                 var visible = Descendants(buttons[0]).OfType<TextBlock>()
                     .Where(text => text.IsVisible)

@@ -5,6 +5,7 @@ using Xunit;
 
 namespace VolturaWeekNumber.Tests;
 
+[Collection("WPF")]
 public sealed class ActivationShortcutTests
 {
     [Fact]

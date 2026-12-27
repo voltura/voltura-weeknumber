@@ -108,7 +108,7 @@ internal static class Spanish
             ["ShortcutPrompt"] = "Pulsa una combinación de teclas para cambiar este método abreviado",
             ["ShortcutReset"] = "Restablecer",
             ["ShortcutClear"] = "Borrar",
-            ["ShortcutConflict"] = "Este método abreviado ya está en uso por otra utilidad.",
+            ["ShortcutConflict"] = "Este método abreviado ya está en uso.",
             ["ShortcutInvalid"] = "Método abreviado no válido",
             ["ShortcutKeyBackspace"] = "Retroceso",
             ["ShortcutSave"] = "Guardar",

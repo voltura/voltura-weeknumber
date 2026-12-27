@@ -108,7 +108,7 @@ internal static class Cantonese
             ["ShortcutPrompt"] = "按一組按鍵以變更此快捷鍵",
             ["ShortcutReset"] = "重設",
             ["ShortcutClear"] = "清除",
-            ["ShortcutConflict"] = "此快捷鍵已由另一個公用程式使用。",
+            ["ShortcutConflict"] = "呢個快捷鍵已經用緊。",
             ["ShortcutInvalid"] = "無效快捷鍵",
             ["ShortcutKeyBackspace"] = "倒退鍵",
             ["ShortcutSave"] = "儲存",

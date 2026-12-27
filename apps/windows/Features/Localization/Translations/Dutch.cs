@@ -108,7 +108,7 @@ internal static class Dutch
             ["ShortcutPrompt"] = "Druk op een toetsencombinatie om deze sneltoets te wijzigen",
             ["ShortcutReset"] = "Opnieuw instellen",
             ["ShortcutClear"] = "Wissen",
-            ["ShortcutConflict"] = "Deze sneltoets wordt al door een ander hulpprogramma gebruikt.",
+            ["ShortcutConflict"] = "Deze sneltoets is al in gebruik.",
             ["ShortcutInvalid"] = "Ongeldige sneltoets",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Opslaan",

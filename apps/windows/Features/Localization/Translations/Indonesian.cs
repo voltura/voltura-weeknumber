@@ -108,7 +108,7 @@ internal static class Indonesian
             ["ShortcutPrompt"] = "Tekan kombinasi tombol untuk mengubah pintasan ini",
             ["ShortcutReset"] = "Atur ulang",
             ["ShortcutClear"] = "Hapus",
-            ["ShortcutConflict"] = "Pintasan ini sudah digunakan oleh utilitas lain.",
+            ["ShortcutConflict"] = "Pintasan ini sudah digunakan.",
             ["ShortcutInvalid"] = "Pintasan tidak valid",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Simpan",

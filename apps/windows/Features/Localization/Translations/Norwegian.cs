@@ -108,7 +108,7 @@ internal static class Norwegian
             ["ShortcutPrompt"] = "Trykk på en tastekombinasjon for å endre denne hurtigtasten",
             ["ShortcutReset"] = "Tilbakestill",
             ["ShortcutClear"] = "Tøm",
-            ["ShortcutConflict"] = "Denne hurtigtasten brukes allerede av et annet verktøy.",
+            ["ShortcutConflict"] = "Denne hurtigtasten er allerede i bruk.",
             ["ShortcutInvalid"] = "Ugyldig hurtigtast",
             ["ShortcutKeyBackspace"] = "Tilbake",
             ["ShortcutSave"] = "Lagre",

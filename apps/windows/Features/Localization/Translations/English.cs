@@ -108,7 +108,7 @@ internal static class English
             ["ShortcutPrompt"] = "Press a combination of keys to change this shortcut",
             ["ShortcutReset"] = "Reset",
             ["ShortcutClear"] = "Clear",
-            ["ShortcutConflict"] = "This shortcut is already in use by another utility.",
+            ["ShortcutConflict"] = "This shortcut is already in use.",
             ["ShortcutInvalid"] = "Invalid shortcut",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Save",

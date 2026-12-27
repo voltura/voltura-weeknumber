@@ -108,7 +108,7 @@ internal static class German
             ["ShortcutPrompt"] = "Drücken Sie eine Tastenkombination, um dieses Tastenkürzel zu ändern",
             ["ShortcutReset"] = "Zurücksetzen",
             ["ShortcutClear"] = "Löschen",
-            ["ShortcutConflict"] = "Dieses Tastenkürzel wird bereits von einem anderen Hilfsprogramm verwendet.",
+            ["ShortcutConflict"] = "Dieses Tastenkürzel wird bereits verwendet.",
             ["ShortcutInvalid"] = "Ungültiges Tastenkürzel",
             ["ShortcutKeyBackspace"] = "Rücktaste",
             ["ShortcutSave"] = "Speichern",

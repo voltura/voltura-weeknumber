@@ -108,7 +108,7 @@ internal static class Czech
             ["ShortcutPrompt"] = "Stiskněte kombinaci kláves pro změnu této zkratky",
             ["ShortcutReset"] = "Obnovit",
             ["ShortcutClear"] = "Vymazat",
-            ["ShortcutConflict"] = "Tuto zkratku už používá jiný nástroj.",
+            ["ShortcutConflict"] = "Tato zkratka se již používá.",
             ["ShortcutInvalid"] = "Neplatná zkratka",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Uložit",

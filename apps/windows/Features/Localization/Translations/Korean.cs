@@ -108,7 +108,7 @@ internal static class Korean
             ["ShortcutPrompt"] = "키 조합을 눌러 이 바로 가기를 변경하세요",
             ["ShortcutReset"] = "재설정",
             ["ShortcutClear"] = "지우기",
-            ["ShortcutConflict"] = "이 바로 가기는 이미 다른 유틸리티에서 사용 중입니다.",
+            ["ShortcutConflict"] = "이 바로 가기는 이미 사용 중입니다.",
             ["ShortcutInvalid"] = "잘못된 바로 가기",
             ["ShortcutKeyBackspace"] = "백스페이스",
             ["ShortcutSave"] = "저장",

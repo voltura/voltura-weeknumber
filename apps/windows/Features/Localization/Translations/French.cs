@@ -108,7 +108,7 @@ internal static class French
             ["ShortcutPrompt"] = "Appuyez sur une combinaison de touches pour modifier ce raccourci",
             ["ShortcutReset"] = "Réinitialiser",
             ["ShortcutClear"] = "Effacer",
-            ["ShortcutConflict"] = "Ce raccourci est déjà utilisé par un autre utilitaire.",
+            ["ShortcutConflict"] = "Ce raccourci est déjà utilisé.",
             ["ShortcutInvalid"] = "Raccourci non valide",
             ["ShortcutKeyBackspace"] = "Retour arrière",
             ["ShortcutSave"] = "Enregistrer",

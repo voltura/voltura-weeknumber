@@ -80,11 +80,14 @@ public static class CalendarIconRenderer
             );
 
             var header = Math.Round(size * .29);
+            var divider = size <= 20
+                ? 1
+                : stroke;
 
             dc.DrawLine(
-                pen,
-                new Point(stroke, header + inset),
-                new Point(size - stroke, header + inset)
+                new Pen(fg, divider),
+                new Point(stroke, header + divider / 2),
+                new Point(size - stroke, header + divider / 2)
             );
 
             foreach (var x in new[] { Math.Round(size * .28), Math.Round(size * .72) })
@@ -118,15 +121,18 @@ public static class CalendarIconRenderer
             // Centre the glyph ink, not the font's ascent/descent box.
             var geometry = text.BuildGeometry(new Point(0, 0));
             var bounds = geometry.Bounds;
-            var maxWidth = size - 2 * stroke - (size <= 20
-                ? 1
-                : size * .1);
-            var maxHeight = size - header - stroke - Math.Max(1, size * .06);
-            var scale = Math.Min(1, Math.Min(maxWidth / bounds.Width, maxHeight / bounds.Height));
-            var xOffset = (size - bounds.Width * scale) / 2 - bounds.X * scale;
-            var yOffset = header + (size - header - bounds.Height * scale) / 2 - bounds.Y * scale;
+            // Both the divider and the bottom border occupy pixels in the face.
+            // Keep at least one clear pixel above and below the ink at tray sizes.
+            var faceTop = header + divider;
+            var faceHeight = size - stroke - faceTop;
+            var maxWidth = size - 2 * stroke - Math.Max(2, size * .1);
+            var maxHeight = faceHeight - Math.Max(2, size * .06);
+            var scaleX = Math.Min(1, maxWidth / bounds.Width);
+            var scaleY = Math.Min(scaleX, maxHeight / bounds.Height);
+            var xOffset = (size - bounds.Width * scaleX) / 2 - bounds.X * scaleX;
+            var yOffset = faceTop + (faceHeight - bounds.Height * scaleY) / 2 - bounds.Y * scaleY;
 
-            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, xOffset, yOffset));
+            dc.PushTransform(new MatrixTransform(scaleX, 0, 0, scaleY, xOffset, yOffset));
             dc.DrawGeometry(fg, null, geometry);
             dc.Pop();
         }

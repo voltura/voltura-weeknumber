@@ -108,7 +108,7 @@ internal static class Finnish
             ["ShortcutPrompt"] = "Muuta pikanäppäintä painamalla näppäinyhdistelmää",
             ["ShortcutReset"] = "Palauta",
             ["ShortcutClear"] = "Tyhjennä",
-            ["ShortcutConflict"] = "Tämä pikanäppäin on jo toisen apuohjelman käytössä.",
+            ["ShortcutConflict"] = "Tämä pikanäppäin on jo käytössä.",
             ["ShortcutInvalid"] = "Virheellinen pikanäppäin",
             ["ShortcutKeyBackspace"] = "Askelpalautin",
             ["ShortcutSave"] = "Tallenna",

@@ -108,7 +108,7 @@ internal static class Turkish
             ["ShortcutPrompt"] = "Bu kısayolu değiştirmek için bir tuş birleşimine basın",
             ["ShortcutReset"] = "Sıfırla",
             ["ShortcutClear"] = "Temizle",
-            ["ShortcutConflict"] = "Bu kısayol başka bir yardımcı program tarafından zaten kullanılıyor.",
+            ["ShortcutConflict"] = "Bu kısayol zaten kullanılıyor.",
             ["ShortcutInvalid"] = "Geçersiz kısayol",
             ["ShortcutKeyBackspace"] = "Geri al",
             ["ShortcutSave"] = "Kaydet",

@@ -108,7 +108,7 @@ internal static class Japanese
             ["ShortcutPrompt"] = "キーの組み合わせを押してこのショートカットを変更します",
             ["ShortcutReset"] = "リセット",
             ["ShortcutClear"] = "クリア",
-            ["ShortcutConflict"] = "このショートカットは別のユーティリティで既に使用されています。",
+            ["ShortcutConflict"] = "このショートカットは既に使われています。",
             ["ShortcutInvalid"] = "無効なショートカット",
             ["ShortcutKeyBackspace"] = "バックスペース",
             ["ShortcutSave"] = "保存",

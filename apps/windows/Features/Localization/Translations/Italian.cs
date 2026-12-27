@@ -108,7 +108,7 @@ internal static class Italian
             ["ShortcutPrompt"] = "Premi una combinazione di tasti per modificare questa scelta rapida",
             ["ShortcutReset"] = "Reimposta",
             ["ShortcutClear"] = "Cancella",
-            ["ShortcutConflict"] = "Questa scelta rapida è già utilizzata da un'altra utilità.",
+            ["ShortcutConflict"] = "Questa scelta rapida è già in uso.",
             ["ShortcutInvalid"] = "Scelta rapida non valida",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Salva",

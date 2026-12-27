@@ -88,7 +88,19 @@ internal static partial class ShortcutDisplay
             return ((char)virtualKey).ToString();
         }
 
-        var scanCode = MapVirtualKey((uint)virtualKey, 0);
+        // Media and browser scan codes alias ordinary letters on Windows
+        // layouts, even when GetKeyNameText receives the extended-key flag.
+
+        if (virtualKey is >= 0xA6 and <= 0xB7)
+        {
+            return KeyInterop.KeyFromVirtualKey(virtualKey).ToString();
+        }
+
+        // The unextended Print Screen mapping names the alternate SysRq key.
+
+        var scanCode = virtualKey == 0x2C
+            ? 0x37u
+            : MapVirtualKey((uint)virtualKey, 0);
 
         if (scanCode != 0)
         {
@@ -116,9 +128,9 @@ internal static partial class ShortcutDisplay
     }
 
     private static bool IsExtendedKey(int virtualKey) => virtualKey is
-        0x21 or 0x22 or 0x23 or 0x24
+        0x03 or 0x21 or 0x22 or 0x23 or 0x24
         or 0x25 or 0x26 or 0x27 or 0x28
-        or 0x2D or 0x2E
+        or 0x2C or 0x2D or 0x2E
         or 0x5B or 0x5C or 0x5D
         or 0x6F or 0x90;
 

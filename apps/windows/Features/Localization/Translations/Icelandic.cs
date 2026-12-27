@@ -108,7 +108,7 @@ internal static class Icelandic
             ["ShortcutPrompt"] = "Ýttu á lyklasamsetningu til að breyta þessum flýtilykli",
             ["ShortcutReset"] = "Endurstilla",
             ["ShortcutClear"] = "Hreinsa",
-            ["ShortcutConflict"] = "Þessi flýtilykill er þegar í notkun hjá öðru hjálparforriti.",
+            ["ShortcutConflict"] = "Þessi flýtilykill er þegar í notkun.",
             ["ShortcutInvalid"] = "Ógildur flýtilykill",
             ["ShortcutKeyBackspace"] = "Baklykill",
             ["ShortcutSave"] = "Vista",

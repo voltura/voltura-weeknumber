@@ -108,7 +108,7 @@ internal static class Danish
             ["ShortcutPrompt"] = "Tryk på en tastekombination for at ændre denne genvej",
             ["ShortcutReset"] = "Nulstil",
             ["ShortcutClear"] = "Ryd",
-            ["ShortcutConflict"] = "Denne genvej bruges allerede af et andet værktøj.",
+            ["ShortcutConflict"] = "Denne genvej er allerede i brug.",
             ["ShortcutInvalid"] = "Ugyldig genvej",
             ["ShortcutKeyBackspace"] = "Tilbage",
             ["ShortcutSave"] = "Gem",

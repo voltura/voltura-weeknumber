@@ -108,7 +108,7 @@ internal static class Russian
             ["ShortcutPrompt"] = "Нажмите сочетание клавиш, чтобы изменить его",
             ["ShortcutReset"] = "Сбросить",
             ["ShortcutClear"] = "Очистить",
-            ["ShortcutConflict"] = "Это сочетание клавиш уже используется другой служебной программой.",
+            ["ShortcutConflict"] = "Это сочетание клавиш уже используется.",
             ["ShortcutInvalid"] = "Недопустимое сочетание клавиш",
             ["ShortcutKeyBackspace"] = "Backspace",
             ["ShortcutSave"] = "Сохранить",

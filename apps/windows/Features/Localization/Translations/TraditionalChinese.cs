@@ -108,7 +108,7 @@ internal static class TraditionalChinese
             ["ShortcutPrompt"] = "按下按鍵組合以變更此快速鍵",
             ["ShortcutReset"] = "重設",
             ["ShortcutClear"] = "清除",
-            ["ShortcutConflict"] = "此快速鍵已被另一個公用程式使用。",
+            ["ShortcutConflict"] = "此快速鍵已在使用中。",
             ["ShortcutInvalid"] = "無效的快速鍵",
             ["ShortcutKeyBackspace"] = "倒退鍵",
             ["ShortcutSave"] = "儲存",
