@@ -46,7 +46,7 @@
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, ul, p, dd { margin: 0 }
-body { font-size: 1.1rem; line-height: 1.55; -webkit-font-smoothing: antialiased }
+body { font-size: 1.1rem; line-height: 1.55; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased }
 p { color: var(--muted) }
 p, h2, h3 { text-wrap: pretty }
 h1, h2, h3 { font-weight: 700; line-height: 1.08; letter-spacing: -.038em }
@@ -72,11 +72,12 @@ svg { flex: none; width: 1.2em; height: 1.2em; stroke: currentColor; fill: none;
 .section { padding-block: clamp(64px, 7vw, 112px) }
 .skip { position: fixed; top: -100px; left: 12px; background: var(--panel); z-index: 20; padding: 10px }
 .skip:focus { top: 8px }
-html:not(.js) .enhanced { display: none }
+html:not(.js) .enhanced, .js .fallback { display: none }
+.fallback { margin: auto }
 header { position: sticky; top: 0; z-index: 10; height: var(--header); transition: background .2s }
-header.scrolled { background: color-mix(in srgb, var(--bg) 94%, transparent); box-shadow: 0 1px var(--line); backdrop-filter: blur(18px) }
+header.scrolled, html:not(.js) header { background: var(--bg); background: color-mix(in srgb, var(--bg) 94%, transparent); box-shadow: 0 1px var(--line); backdrop-filter: blur(18px) }
 .head, nav, nav a, .tools, .tools button, .brand { display: flex; align-items: center }
-.head { height: 100%; justify-content: space-between; gap: 20px; font-weight: 650; letter-spacing: -.014em }
+.head { height: 100%; justify-content: space-between; gap: 20px; font-size: min(1.1rem, 2.4vw); font-weight: 650; letter-spacing: -.014em; overflow-wrap: normal }
 nav { gap: clamp(20px, 3vw, 48px) }
 nav a, .tools button, .brand { min-height: 44px; gap: .4em }
 nav svg { width: .9em; height: .9em }
@@ -84,7 +85,7 @@ nav svg { width: .9em; height: .9em }
 [data-theme=light] .brand img { filter: brightness(.1) }
 .tools { gap: 15px }
 .tools::before { content: ''; order: 1; background: var(--strong); width: 1px; height: 22px }
-#theme { order: 2; justify-content: center; width: 44px; font-size: 1.3rem }
+#theme { order: 2; justify-content: center; width: 44px; font-size: min(1.3rem, 32px) }
 .hero { position: relative; isolation: isolate; margin-top: calc(-1 * var(--header)); padding-top: var(--header) }
 .atmosphere, .swell, .crest, .dots { position: absolute; inset: 0; pointer-events: none }
 .atmosphere {
@@ -112,8 +113,8 @@ nav svg { width: .9em; height: .9em }
 .atmosphere i + i { top: 67%; left: 96% }
 @keyframes drift { from { transform: translateY(-2%) skewY(-1deg) } to { transform: translateY(3%) skewY(1.7deg) } }
 .intro { display: grid; grid-template-columns: 1.28fr 1fr; gap: 4%; align-items: center; min-height: clamp(570px, 72svh, 805px); padding-block: clamp(32px, 4vw, 78px) }
-.pitch { padding-bottom: 32px }
-h1 { font-size: clamp(4rem, 7.07vw, 6.8rem); letter-spacing: -.04em; margin-left: -.04em }
+.pitch { padding-bottom: 32px; min-width: 0; max-width: 100% }
+h1 { font-size: min(7.07vw, 6.8rem); letter-spacing: -.04em; margin-left: -.04em }
 .pitch h2 { font-size: clamp(1.75rem, 2.8vw, 2.7rem); margin: .55em 0 .45em; color: var(--accent) }
 .pitch > p:not(.meta) { max-width: 29em; font-size: clamp(1.14rem, 1.5vw, 1.48rem); line-height: 1.45; font-weight: 500; letter-spacing: -.018em }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-block: 34px 18px }
@@ -124,8 +125,9 @@ h1 { font-size: clamp(4rem, 7.07vw, 6.8rem); letter-spacing: -.04em; margin-left
 .secondary:hover { border-color: var(--accent); background: var(--panel) }
 .meta { display: flex; gap: .6em; align-items: center; flex-wrap: wrap; color: var(--ink); font-size: .96rem; font-weight: 600 }
 .status { width: 10px; height: 10px; display: inline-block; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); margin-right: 3px }
-.demo { width: min(100%, 464px); justify-self: center }
+.demo { width: min(100%, 464px); min-width: 0; justify-self: center }
 .calendar {
+  container-type: inline-size;
   padding: clamp(14px, 1.65vw, 26px);
   border-radius: 24px;
   background: var(--card);
@@ -137,23 +139,34 @@ h1 { font-size: clamp(4rem, 7.07vw, 6.8rem); letter-spacing: -.04em; margin-left
 .month-nav { margin-bottom: 15px; gap: 5px }
 .month-nav h3 { font-size: clamp(1.15rem, 1.55vw, 1.55rem); flex: 1; text-transform: capitalize }
 .month-nav button { display: grid; place-items: center; min-width: 38px; min-height: 40px; border-radius: 10px }
-.month-nav button:hover, button.row:hover, .reference:hover { background-color: var(--tint) }
+.month-nav button:hover, .row button:hover, .reference:hover { background-color: var(--tint) }
 #prev svg { transform: rotate(180deg) }
 #today { padding-inline: 12px; border: 1px solid var(--line); font-size: .94rem; font-weight: 600 }
-.row { display: grid; grid-template-columns: repeat(8, 1fr); align-items: center; text-align: center; width: 100%; font-size: 1rem; border-radius: 10px; min-height: 43px }
-#days { color: var(--muted); font-weight: 550; font-size: .85rem; min-height: 34px }
+.row, .row button { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: center; text-align: center; width: 100%; border-radius: 10px }
+.row { position: relative; font-size: min(1rem, 7cqi); min-height: 43px }
+.row button { position: absolute; inset: 0; height: 100% }
+.row button + span { grid-column: 2 }
+.row button ~ span { position: relative; pointer-events: none }
+#days { color: var(--muted); font-weight: 550; font-size: min(.85rem, 5cqi); min-height: 34px }
 #weeks { min-height: 258px; display: grid; grid-auto-rows: 1fr }
 .row > :first-child { color: var(--accent); font-weight: 700 }
 .row .outside { color: var(--strong) }
-.row[aria-pressed=true] { background: var(--tint); box-shadow: inset 3px 0 var(--accent) }
+.row button[aria-pressed=true] { background: var(--tint); box-shadow: inset 3px 0 var(--accent) }
 .row span { margin: auto; line-height: 32px }
 .row .current { background: var(--accent); color: var(--on); font-weight: 700; width: 32px; border-radius: 50% }
 .reference { width: 100%; padding: 14px 6px 0; margin-top: 12px; border-top: 1px solid var(--line); gap: 10px; text-align: left; font-size: 1rem }
 .ref-text { flex: 1; display: grid; line-height: 1.35 }
 #range { font-size: .92em; color: var(--muted) }
 #copy-label, .reference svg { color: var(--accent); font-weight: 600 }
-.tray-number { border: 2px solid; width: 42px; height: 41px; border-radius: 6px; text-align: center; font-size: 1.45rem; line-height: 31px; font-weight: 700; letter-spacing: -.038em }
+.tray-number { border: 2px solid; width: 42px; height: 41px; border-radius: 6px; text-align: center; font-size: min(1.45rem, 26px); line-height: 31px; font-weight: 700; letter-spacing: -.038em }
 .tray-number::before { content: ''; display: block; height: 6px; border-bottom: 2px solid }
+@container (max-width: 15rem) {
+  .month-nav { flex-wrap: wrap; justify-content: center }
+  .month-nav h3 { flex-basis: 100%; text-align: center }
+  .reference { display: grid; grid-template-columns: 42px 1fr auto }
+  .ref-text { grid-column: 2 / -1 }
+  #copy-label { grid-column: 2 }
+}
 .demo-hint { color: var(--ink); margin-top: 16px; text-align: center; font-size: 1rem; font-weight: 600; text-shadow: 0 1px 5px var(--bg) }
 output { display: block; overflow-wrap: anywhere; font-size: .9rem; user-select: all }
 output:not(:empty) { margin-top: .5em }
@@ -164,20 +177,23 @@ output:not(:empty) { margin-top: .5em }
 .section-copy p { margin-top: 16px; font-size: 1.18rem; max-width: 58ch }
 .tour { display: grid; grid-template-columns: .65fr 1.15fr; align-items: center; gap: 5%; margin-top: 44px }
 .choices { display: grid; gap: .4rem }
-.choices button { text-align: left; padding: 14px 20px; border-left: 3px solid var(--line) }
+.choices [data-screen] { text-align: left; padding: 14px 20px; border-left: 3px solid var(--line) }
+.choices a strong { color: var(--accent); text-decoration: underline; text-underline-offset: .25em }
 .choices strong { display: block; font-size: clamp(1.18rem, 1.6vw, 1.45rem); letter-spacing: -.025em }
 .choices span { display: block; color: var(--muted); margin-top: 4px; font-size: 1rem }
 .choices button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: linear-gradient(90deg, var(--tint), transparent) }
 .screen { min-width: 0 }
 #zoom { display: grid; place-items: center; position: relative; cursor: zoom-in; min-height: 380px; aspect-ratio: 788/605; margin: auto; max-width: 100%; background: radial-gradient(ellipse, var(--glow), transparent 70%) }
-#zoom img { width: auto; max-height: 100%; border-radius: 12px; outline: 1px solid var(--line); box-shadow: var(--shadow); object-fit: contain }
-#zoom svg { position: absolute; bottom: 14px; right: 14px; background: var(--panel); width: 38px; height: 38px; padding: 8px; border-radius: 10px; border: 1px solid var(--line) }
+#zoom img { position: absolute; inset: 0; margin: auto; width: auto; max-height: 100%; border-radius: 12px; outline: 1px solid var(--line); box-shadow: var(--shadow); object-fit: contain }
+#zoom svg { position: absolute; bottom: -8px; right: -4px; background: var(--panel); width: 38px; height: 38px; padding: 8px; border-radius: 10px; border: 1px solid var(--line) }
 .links { gap: 26px; flex-wrap: wrap; margin-top: 40px; font-size: 1rem; font-weight: 600 }
 .links a { gap: 8px }
+html:has(#lightbox[open]) { overflow: hidden }
 dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 0; max-height: 96dvh; max-width: 96vw; overflow: auto }
 dialog::backdrop { background: #020a10da }
-dialog img { max-height: 90dvh; object-fit: contain; width: auto; height: auto }
-.dismiss { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 1.6rem }
+dialog img { max-height: calc(96dvh - 56px); object-fit: contain; width: auto; height: auto }
+dialog form { display: flex; justify-content: flex-end; padding: 5px 8px }
+.dismiss { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 1.6rem; line-height: 1 }
 #download { background: var(--panel); border-block: 1px solid var(--line) }
 .downloads { display: grid; grid-template-columns: repeat(3, 1fr); margin: 48px 0 36px }
 article { display: flex; flex-direction: column; align-items: start; gap: 18px; padding: 4px 2.5vw }
@@ -185,7 +201,7 @@ article:first-child { padding-left: 0 }
 article:last-child { padding-right: 0 }
 article + article { border-left: 1px solid var(--line) }
 article p { margin-bottom: 8px; flex: 1 }
-article .button { font-size: 1.1rem; white-space: nowrap }
+article .button { font-size: 1.1rem; max-width: 100%; text-align: center }
 .note, .hash { font-size: 1rem }
 .hash { margin-top: 14px }
 code { overflow-wrap: anywhere; font-size: .9em; color: var(--muted) }
@@ -197,7 +213,7 @@ summary { display: flex; align-items: center; justify-content: space-between; ga
 summary::-webkit-details-marker { display: none }
 summary::after { content: '+'; color: var(--accent); font-size: 1.6rem; line-height: 1 }
 [open] summary::after { content: '−' }
-[open] { padding-bottom: 22px }
+details[open] { padding-bottom: 22px }
 details p { margin-bottom: .8em; max-width: 74ch }
 footer { border-top: 1px solid var(--line); padding-block: 50px; color: var(--muted); font-size: 1rem }
 footer .wrap { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 20px }
@@ -210,18 +226,18 @@ footer .wrap > div { display: grid; gap: 10px; justify-items: start; align-conte
   .month-nav { gap: 0 }
   .month-nav h3 { font-size: 1.12rem }
   .tour { grid-template-columns: 1fr 1.45fr; gap: 3% }
-  .choices button { padding: 10px 14px }
+  .choices [data-screen] { padding: 10px 14px }
   article .button { font-size: 1rem }
   .help { grid-template-columns: 28% 1fr }
 }
 @media (max-width: 900px) {
   .intro { display: flex; flex-direction: column; align-items: center; gap: 36px; text-align: center; padding-block: 36px 46px }
-  h1 { font-size: clamp(2.4rem, 12.5vw, 6.5rem) }
+  h1 { font-size: min(12.5vw, 6.5rem) }
   .pitch { padding-bottom: 0 }
   .pitch > p:not(.meta) { margin: auto }
   .actions, .meta { justify-content: center }
   nav { gap: 16px }
-  .head { font-size: 1rem }
+  .head { font-size: min(1rem, 2.7vw) }
   .swell, .crest { inset: 20% -25% 0 -12% }
   .dots { mask-image: radial-gradient(ellipse at 50% 62%, #0009, transparent 64%) }
   .atmosphere i { top: 50%; left: 10% }
@@ -238,8 +254,8 @@ footer .wrap > div { display: grid; gap: 10px; justify-items: start; align-conte
 }
 @media (max-width: 700px) {
   :root { --header: 106px }
-  .head { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 60px 46px; gap: 0 }
-  nav { grid-row: 2; grid-column: 1/-1; justify-content: space-between; gap: 8px; font-size: .94rem }
+  .head { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 60px 46px; gap: 0; font-size: min(1rem, 4.9vw) }
+  nav { grid-row: 2; grid-column: 1/-1; justify-content: space-between; gap: 8px; font-size: min(.94rem, 4.3vw) }
   .tools { gap: 9px }
   .intro { padding-block: 28px 34px }
   .pitch h2 { font-size: clamp(1.38rem, 6.2vw, 1.85rem) }
@@ -251,7 +267,6 @@ footer .wrap > div { display: grid; gap: 10px; justify-items: start; align-conte
   .strip li { font-size: .96rem }
   .strip ul { padding-block: 24px; gap: 15px 9px }
   .choices { grid-template-columns: 1fr }
-  .choices button { padding: 10px 14px }
   .js .choices button[aria-pressed=false] span { display: none }
   .section-copy p { font-size: 1.06rem }
   .links { gap: 16px }
@@ -259,10 +274,10 @@ footer .wrap > div { display: grid; gap: 10px; justify-items: start; align-conte
   .foot-brand { grid-column: 1/-1 }
   .month-nav { margin-bottom: 8px }
   .month-nav h3 { font-size: 1.15rem }
-  .row { font-size: .94rem; min-height: 39px }
+  .row { font-size: min(.94rem, 7cqi); min-height: 39px }
   #weeks { min-height: 234px }
   .row .current { width: 29px; line-height: 29px }
-  #days { font-size: .76rem }
+  #days { font-size: min(.76rem, 5cqi) }
 }
 @media (max-width: 500px) {
   .actions { gap: 4px; flex-direction: column }
@@ -281,9 +296,9 @@ footer .wrap > div { display: grid; gap: 10px; justify-items: start; align-conte
   .meta { font-size: .75rem }
   .strip li { font-size: .8rem }
   footer .wrap { grid-template-columns: 1fr 1fr }
-  nav { font-size: .86rem }
+  nav { font-size: min(.86rem, 4.3vw) }
 }
 @media (forced-colors: active) {
-  .row[aria-pressed=true], .choices button[aria-pressed=true], .button { border: 2px solid Highlight }
+  .row button[aria-pressed=true], .choices button[aria-pressed=true], .button { border: 2px solid Highlight }
   .current { outline: 1px solid Highlight }
 }

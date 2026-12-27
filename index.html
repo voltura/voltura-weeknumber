@@ -15,7 +15,7 @@ layout: default
   <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></symbol>
 </svg>
-<header id="top">
+<header>
   <div class="wrap head">
     <a class="brand" href="#top"><img src="/assets/brand/logo.png" alt="Voltura"></a>
     <nav aria-label="Main" data-label-sv="Huvudmeny">
@@ -63,7 +63,7 @@ layout: default
           <output id="feedback" aria-live="polite"></output>
         </div>
         <p class="demo-hint enhanced" data-sv="Prova själv. Välj en ISO-vecka och kopiera den.">Try it here. Pick an ISO week and copy it.</p>
-        <noscript><img src="/docs/images/en/tray-calendar-month-dark.png" alt="Week numbers beside every row of the Windows tray calendar" width="440" height="456"></noscript>
+        <img class="fallback" src="/docs/images/en/tray-calendar-month-dark.png" loading="lazy" alt="Week numbers beside every row of the Windows tray calendar" width="440" height="456">
       </div>
     </div>
     <div class="strip">
@@ -82,22 +82,22 @@ layout: default
     </div>
     <div class="tour">
       <div class="choices" role="group" aria-label="App previews" data-label-sv="Bilder från appen">
-        <button type="button" data-screen="window" aria-pressed="true">
+        <a href="/docs/images/en/window-dark.png" data-screen="window">
           <strong data-sv="Sök och kopiera">Find and copy</strong>
           <span data-sv="Tryck Ctrl+L och skriv ett datum, v. 12 eller +6. Kopiera svaret med Ctrl+C eller välj bland tio format.">Press Ctrl+L and type a date, W12 or +6. Copy the answer with Ctrl+C or choose from ten formats.</span>
-        </button>
-        <button type="button" data-screen="tray-calendar-month" aria-pressed="false">
+        </a>
+        <a href="/docs/images/en/tray-calendar-month-dark.png" data-screen="tray-calendar-month">
           <strong data-sv="Kalender vid klockan">Calendar by the clock</strong>
           <span data-sv="Klicka på ikonen för att se månaden. Fäst kalendern medan du planerar. Importera helgdagar och möten som lokala kopior.">Click the tray icon for the month. Pin it while you plan. Import holidays and appointments as local snapshots.</span>
-        </button>
-        <button type="button" data-screen="calendar-month" aria-pressed="false">
+        </a>
+        <a href="/docs/images/en/calendar-month-dark.png" data-screen="calendar-month">
           <strong data-sv="Välj veckoregler">Choose your week rules</strong>
           <span data-sv="Följ Windows, ISO 8601 eller egna regler. Högerklicka på en vecka för att kopiera den eller exportera till en annan kalender.">Follow Windows, ISO 8601 or your own rules. Right-click a week to copy it or export it to another calendar.</span>
-        </button>
-        <button type="button" data-screen="date-span" aria-pressed="false">
+        </a>
+        <a href="/docs/images/en/date-span-dark.png" data-screen="date-span">
           <strong data-sv="Räkna dagar">Count the days</strong>
           <span data-sv="Jämför två datum i veckor, vardagar samt lördagar och söndagar. Hitta också dag på året och julianskt dagnummer.">Compare two dates in weeks, weekdays and weekend days. Look up the day of the year or a Julian day number.</span>
-        </button>
+        </a>
       </div>
       <div class="screen">
         <a id="zoom" href="/docs/images/en/window-dark.png" aria-label="Enlarge screenshot" data-label-sv="Förstora skärmbilden">

@@ -20,7 +20,6 @@
   <link rel="icon" href="/docs/images/voltura-weeknumber-tray-icon.png" type="image/png">
   <link rel="preload" href="/assets/brand/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    document.documentElement.classList.add('js');
     try {
       if (localStorage.getItem('weeknumber-theme') === 'light') document.documentElement.dataset.theme = 'light';
     } catch {}
@@ -28,7 +27,7 @@
   <link rel="stylesheet" href="/assets/css/style.css">
   <script src="/assets/site.js" defer></script>
 </head>
-<body>
+<body id="top">
   {{ content }}
 </body>
 </html>
