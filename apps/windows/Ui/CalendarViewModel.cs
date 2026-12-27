@@ -13,6 +13,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     private bool _followingToday = true;
     private AppSettings _settings = new();
     private string _status = string.Empty;
+    private bool? _copyResult;
     private string _weekOffsetInput = "0";
     private string _weekOffsetErrorText = string.Empty;
     private (int Week, IconAppearance Appearance)? _previewKey;
@@ -27,7 +28,10 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     public string RangeText { get; private set; } = "";
     public string InputHint { get; private set; } = "";
     public bool CanCopyWeek => !_editing && _reference is not null;
-    public string InputError { get; private set; } = "";
+    private bool _invalidInput;
+    public string InputError => _invalidInput
+        ? string.Format(Strings.Current.Culture, Strings.Current["InvalidDateOrWeek"], WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern)
+        : "";
 
     internal void SetEditing(bool editing)
     {
@@ -37,8 +41,8 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
         }
 
         _editing = editing;
-        InputError = "";
-        Status = "";
+        _invalidInput = false;
+        ClearCopyResult();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(InputError)));
     }
@@ -50,10 +54,9 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
         _date = input is { AmbiguousYear: null }
             ? input.Date.ToDateTime(TimeOnly.MinValue)
             : null;
-        _followingToday = false;
-        InputError = input is null
-            ? string.Format(Strings.Current.Culture, Strings.Current["InvalidDateOrWeek"], WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern)
-            : "";
+        _followingToday = input?.FollowToday == true;
+        _invalidInput = input is null;
+        ClearCopyResult();
         WeekOffsetErrorText = "";
         Refresh();
     }
@@ -62,7 +65,8 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     {
         _editing = false;
         _explicitIso = false;
-        InputError = "";
+        _invalidInput = false;
+        ClearCopyResult();
     }
 
     internal string CopyText(WeekReferenceFormat format) => WeekReferenceFormatter.Format(
@@ -132,10 +136,30 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
     public BitmapSource? Preview { get; private set; }
     public string Status
     {
-        get => _status;
+        get => _copyResult is { } success
+            ? Strings.Current[success
+                ? "Copied"
+                : "CopyFailed"]
+            : _status;
         set
         {
+            _copyResult = null;
             _status = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+        }
+    }
+
+    internal void ShowCopyResult(bool success)
+    {
+        _copyResult = success;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+    }
+
+    private void ClearCopyResult()
+    {
+        if (_copyResult is not null)
+        {
+            _copyResult = null;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
         }
     }
@@ -211,9 +235,10 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
 
     internal void Refresh(DateTime today)
     {
-        if (_followingToday)
+        if (_followingToday && !_editing && _date != today.Date)
         {
             _date = today.Date;
+            ClearCopyResult();
         }
 
         DayOfYear.Refresh(today);
@@ -251,14 +276,22 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
                         ? $"{strings["IsoYear"]}: {year}"
                         : string.Empty;
 
-                if (result.IsoYear is null && _reference.Range.Start.Year != _reference.Range.End.Year)
+                if (result.IsoYear is null)
                 {
-                    var numbers = CalendarPeriod.Weeks(_reference.Range.Start, _reference.Range.End,
-                        options, CultureInfo.CurrentCulture)[0].Numbers;
+                    // A regional year can change in any Gregorian month. Boundary weeks
+                    // can also extend beyond the range of the active calendar.
+                    var culture = CultureInfo.CurrentCulture;
+                    var calendar = culture.DateTimeFormat.Calendar;
+                    var start = DateOnly.FromDayNumber(Math.Max(_reference.Range.Start.DayNumber,
+                        DateOnly.FromDateTime(calendar.MinSupportedDateTime).DayNumber));
+                    var end = DateOnly.FromDayNumber(Math.Min(_reference.Range.End.DayNumber,
+                        DateOnly.FromDateTime(calendar.MaxSupportedDateTime).DayNumber));
+                    var first = WeekCalculator.Calculate(start, options, culture).Number;
+                    var last = WeekCalculator.Calculate(end, options, culture).Number;
 
-                    if (numbers.Count > 1)
+                    if (first != last)
                     {
-                        WeekYearText = string.Join(" / ", numbers.Select(number => strings.WeekNumber(number)));
+                        WeekYearText = $"{strings.WeekNumber(first)} / {strings.WeekNumber(last)}";
                     }
                 }
 
@@ -308,7 +341,8 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
         }
 
         _editing = false;
-        InputError = "";
+        _invalidInput = false;
+        ClearCopyResult();
         _date = date.AddDays(direction * 7);
         _followingToday = false;
         WeekOffsetErrorText = string.Empty;

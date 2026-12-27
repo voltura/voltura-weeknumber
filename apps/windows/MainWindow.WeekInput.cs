@@ -11,6 +11,8 @@ namespace VolturaWeekNumber;
 public partial class MainWindow
 {
     private bool _committing;
+    private DatePicker? _invalidPicker;
+    private string? _pickerError;
     private CalendarViewModel CalendarModel => (CalendarViewModel)DataContext;
     private DatePickerTextBox? DateEditor => DateInput.Template?.FindName("PART_TextBox", DateInput) as DatePickerTextBox;
 
@@ -64,8 +66,30 @@ public partial class MainWindow
         else
         {
             picker.SetCurrentValue(DatePicker.SelectedDateProperty, null);
-            owner.CalendarModel.Status = $"{Strings.Current["ChooseDate"]} · {WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern}";
+            owner._invalidPicker = picker;
+            owner._pickerError = $"{Strings.Current["ChooseDate"]} · {WeekInput.EntryCulture.DateTimeFormat.ShortDatePattern}";
+            owner.CalendarModel.Status = owner._pickerError;
         }
+    }
+
+    private static void DateCorrected(object? sender, SelectionChangedEventArgs args)
+    {
+        if (sender is DatePicker { SelectedDate: not null } picker
+            && Window.GetWindow(picker) is MainWindow owner && owner._invalidPicker == picker)
+        {
+            owner.ClearPickerError();
+        }
+    }
+
+    private void ClearPickerError()
+    {
+        if (_pickerError is not null && CalendarModel.Status == _pickerError)
+        {
+            CalendarModel.Status = "";
+        }
+
+        _invalidPicker = null;
+        _pickerError = null;
     }
 
     private void CommitOnBlur(object sender, KeyboardFocusChangedEventArgs args)

@@ -62,10 +62,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        ((CalendarViewModel)DataContext).Status = Strings.Current[
-            _clipboard.TryWrite(text)
-                ? "Copied"
-                : "CopyFailed"];
+        CalendarModel.ShowCopyResult(_clipboard.TryWrite(text));
     }
 
     private bool _skipAboutCheck;
@@ -100,6 +97,7 @@ public partial class MainWindow : Window
     {
         if (args.OriginalSource == Tabs)
         {
+            ClearPickerError();
             ((CalendarViewModel)DataContext).CalendarBrowser.SetActive(CalendarTab.IsSelected && IsVisible);
             FocusDatePageHeader();
 
@@ -146,6 +144,8 @@ public partial class MainWindow : Window
 
             picker.DateValidationError -= InvalidDate;
             picker.DateValidationError += InvalidDate;
+            picker.SelectedDateChanged -= DateCorrected;
+            picker.SelectedDateChanged += DateCorrected;
             picker.Language = XmlLanguage.GetLanguage(region.IetfLanguageTag.Length == 0
                 ? "en-US"
                 : region.IetfLanguageTag);
@@ -191,6 +191,7 @@ public partial class MainWindow : Window
     {
         PreferenceControls.IsEnabled = !busy;
         UpdateAvailability();
+        Tabs.ApplyTemplate();
 
         if (Tabs.Template.FindName("HeaderPinToggle", Tabs) is ToggleButton pin)
         {
@@ -327,7 +328,8 @@ public partial class MainWindow : Window
             ? 9999
             : 56;
 
-        return candidate.All(character => character is >= '0' and <= '9')
+        return candidate.Length <= input.MaxLength
+            && candidate.All(character => character is >= '0' and <= '9')
             && int.TryParse(candidate, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
             && value is >= 1
             && value <= maximum;
