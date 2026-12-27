@@ -356,10 +356,7 @@ internal sealed partial class AppRuntime : IAsyncDisposable
             ? "Copied"
             : "CopyFailed"];
 
-        if (_model is not null)
-        {
-            _model.Status = status;
-        }
+        _model?.ShowCopyResult(copied);
 
         if (!_paths.Isolated)
         {

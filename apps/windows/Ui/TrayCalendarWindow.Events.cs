@@ -10,6 +10,7 @@ public partial class TrayCalendarWindow
     private ImportedCalendarStore? _importStore;
     private CalendarEventsWindow? _eventsWindow;
     private CancellationTokenSource? _eventQuery;
+    private DateOnly? _pendingEventDate;
     private IReadOnlyList<ImportedOccurrence> _occurrences = [];
     private readonly List<Task> _eventQueries = [];
 
@@ -34,6 +35,7 @@ public partial class TrayCalendarWindow
     private void ClearProjection()
     {
         _eventQuery?.Cancel();
+        _pendingEventDate = null;
         _occurrences = [];
         _importStore?.SetVisibleRange(null);
         EventError.Text = "";
@@ -104,7 +106,12 @@ public partial class TrayCalendarWindow
                 ? Visibility.Collapsed
                 : Visibility.Visible;
 
-            if (_eventsWindow is { IsVisible: true, Date: { } date })
+            if (_pendingEventDate is { } pending)
+            {
+                _pendingEventDate = null;
+                ShowEventDate(pending);
+            }
+            else if (_eventsWindow is { IsVisible: true, Date: { } date })
             {
                 ShowEventDate(date);
             }
@@ -133,6 +140,7 @@ public partial class TrayCalendarWindow
             if (ReferenceEquals(_eventQuery, query))
             {
                 _eventQuery = null;
+                _pendingEventDate = null;
             }
 
             query.Dispose();
@@ -141,7 +149,19 @@ public partial class TrayCalendarWindow
 
     internal void SelectEventDate(DateOnly? date)
     {
+        Model.StopFollowingToday();
         SelectedDate = date;
+
+        if (_eventQuery is { IsCancellationRequested: false })
+        {
+            // A second click cancels the pending selection just as it closes visible details.
+            _pendingEventDate = _pendingEventDate == date
+                ? null
+                : date;
+            _eventsWindow?.Hide();
+
+            return;
+        }
 
         if (date is null || _eventsWindow is { IsVisible: true } && _eventsWindow.Date == date)
         {

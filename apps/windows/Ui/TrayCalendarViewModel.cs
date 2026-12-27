@@ -27,12 +27,16 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
     public DateOnly Anchor { get; private set; } = DateOnly.FromDateTime(DateTime.Today);
     public IReadOnlyList<CalendarPickerItem> Items { get; private set; } = [];
     internal DateOnly TodayDate => _today;
+    internal bool FollowingToday { get; private set; } = true;
     public bool IsMonth => View == TrayCalendarView.Month;
     public bool CanExport => View != TrayCalendarView.Decade;
+    public bool CanExportPeriod { get; private set; }
     internal CalendarExportRequest ExportRequest => new(IsMonth
         ? CalendarExportScope.Month
         : CalendarExportScope.Year, Anchor);
-    public string ExportLabel => CalendarExportActions.Label(ExportRequest);
+    public string ExportLabel => CanExportPeriod
+        ? CalendarExportActions.Label(ExportRequest)
+        : Strings.Current["CalendarUnavailable"];
     public bool IsPicker => !IsMonth;
     public bool CanZoomOut => View != TrayCalendarView.Decade;
     public string Heading => View switch
@@ -70,6 +74,12 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
     {
         _today = today;
         _options = options;
+
+        if (FollowingToday)
+        {
+            Anchor = new(today.Year, today.Month, 1);
+        }
+
         Month.Apply(options);
         Month.Refresh(today.ToDateTime(TimeOnly.MinValue));
         Rebuild();
@@ -77,10 +87,13 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
 
     internal void Today()
     {
+        FollowingToday = true;
         View = TrayCalendarView.Month;
         Anchor = new(_today.Year, _today.Month, 1);
         Rebuild();
     }
+
+    internal void StopFollowingToday() => FollowingToday = false;
 
     internal void ZoomOut()
     {
@@ -89,6 +102,7 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
             return;
         }
 
+        StopFollowingToday();
         View = IsMonth
             ? TrayCalendarView.Year
             : TrayCalendarView.Decade;
@@ -103,6 +117,7 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
             return;
         }
 
+        StopFollowingToday();
         Anchor = date;
         View = View == TrayCalendarView.Decade
             ? TrayCalendarView.Year
@@ -118,6 +133,8 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
         {
             return;
         }
+
+        StopFollowingToday();
 
         if (View == TrayCalendarView.Decade)
         {
@@ -143,10 +160,12 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
         if (IsMonth)
         {
             Month.ShowMonth(Anchor);
+            CanExportPeriod = Month.HasPeriod;
             Items = [];
         }
         else
         {
+            CanExportPeriod = View == TrayCalendarView.Year;
             Items = Enumerable.Range(0, 16).Select(index =>
             {
                 var year = View == TrayCalendarView.Year
@@ -174,6 +193,11 @@ internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
                     }
                     catch (ArgumentOutOfRangeException)
                     {
+                        if (year == Anchor.Year)
+                        {
+                            CanExportPeriod = false;
+                        }
+
                         weekRange = "—";
                         weekDescription = Strings.Current["CalendarUnavailable"];
                     }

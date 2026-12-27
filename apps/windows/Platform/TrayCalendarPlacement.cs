@@ -16,7 +16,7 @@ internal static partial class TrayCalendarPlacement
 
         var x = calendar.Right + gap;
 
-        if (x + width > work.Right)
+        if (x + width > work.Right && calendar.Left - work.Left > work.Right - calendar.Right)
         {
             x = calendar.Left - gap - width;
         }

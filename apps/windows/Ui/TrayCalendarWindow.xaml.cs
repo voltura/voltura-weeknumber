@@ -115,6 +115,13 @@ public partial class TrayCalendarWindow : Window
 
         Model.PropertyChanged += (_, _) =>
         {
+            Language = XmlLanguage.GetLanguage(Strings.Current.Culture.Name);
+
+            if (Model.FollowingToday && SelectedDate.HasValue)
+            {
+                SelectedDate = Model.TodayDate;
+            }
+
             _eventsWindow?.Hide();
             RefreshEvents();
         };
@@ -150,7 +157,6 @@ public partial class TrayCalendarWindow : Window
     {
         SelectedDate = null;
         Model.Today();
-        Language = XmlLanguage.GetLanguage(Strings.Current.Culture.Name);
         TrayCalendarPlacement.Place(this, anchor);
         Show();
         TrayCalendarPlacement.Place(this, anchor);
