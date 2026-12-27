@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$PrivateKeyPath)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
-$keyFile = [IO.Path]::GetFullPath($PrivateKeyPath)
+$keyFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PrivateKeyPath)
 
 if ($keyFile.StartsWith(
         $root + [IO.Path]::DirectorySeparatorChar,

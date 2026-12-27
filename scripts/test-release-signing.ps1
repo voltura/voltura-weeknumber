@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('WeekNumber-signing-test-' + [Guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('WeekNumber-signing-test-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path $fixture 'checkout'
+$privateKey = Join-Path $fixture 'test.private.pem'
 $savedPassphrase = $env:VOLTURA_AIR_UPDATE_SIGNING_PASSPHRASE
 $testPassword = ' test signing passphrase '
 $rsa = [Security.Cryptography.RSA]::Create(2048)
@@ -21,6 +23,10 @@ function git
     elseif ($args -contains 'branch')
     {
         'main'
+    }
+    elseif ($args -contains 'ls-files')
+    {
+        "version.json`0"
     }
     elseif ($args -contains 'add') { }
     elseif ($args -contains 'diff')
@@ -63,6 +69,10 @@ function gh
         if (-not $releaseTestState.CommitExists)
         {
             $global:LASTEXITCODE = 1
+        }
+        else
+        {
+            $releaseTestState.Revision
         }
     }
     elseif ($args[0] -eq 'release' -and $args[1] -eq 'create')
@@ -108,7 +118,7 @@ function Invoke-SigningCase([string]$Name, [AllowNull()][string]$Value, [bool]$E
 
     try
     {
-        & (Join-Path $testRoot 'scripts/release.ps1') -KeyPath (Join-Path $testRoot 'test.private.pem') -PrepareOnly:(-not $Publish) -NoTests:$NoTests | Out-Null
+        & (Join-Path $testRoot 'scripts/release.ps1') -KeyPath $privateKey -PrepareOnly:(-not $Publish) -NoTests:$NoTests | Out-Null
     }
     catch
     {
@@ -120,7 +130,7 @@ function Invoke-SigningCase([string]$Name, [AllowNull()][string]$Value, [bool]$E
         $signingTestState.PromptCount -ne [int]$ExpectPrompt -or
         $releaseTestState.Published -ne ($Publish -and $ExpectSuccess))
     {
-        throw "Signing regression failed: $Name"
+        throw "Signing regression failed: $Name. $failure"
     }
 
     if ($ExpectSuccess)
@@ -159,7 +169,7 @@ try
         [Security.Cryptography.PbeEncryptionAlgorithm]::Aes256Cbc,
         [Security.Cryptography.HashAlgorithmName]::SHA256, 1000)
 
-    [IO.File]::WriteAllText((Join-Path $testRoot 'test.private.pem'),
+    [IO.File]::WriteAllText($privateKey,
         $rsa.ExportEncryptedPkcs8PrivateKeyPem($testPassword, $parameters))
     [IO.File]::WriteAllText((Join-Path $scripts 'package.ps1'), @'
 param([switch]$SkipTests)
@@ -176,6 +186,9 @@ foreach ($suffix in @('', '-full'))
 '@)
 
     Invoke-SigningCase 'Environment passphrase with surrounding spaces' $testPassword $false $true
+    [IO.File]::WriteAllText($publicPath, $rsa.ExportSubjectPublicKeyInfoPem().ReplaceLineEndings("`r`n"))
+    Invoke-SigningCase 'Windows checkout of public PEM signs successfully' $testPassword $false $true
+    [IO.File]::WriteAllText($publicPath, $rsa.ExportSubjectPublicKeyInfoPem())
     Invoke-SigningCase 'NoTests reaches packaging and still signs for publication' $testPassword $false $true $true $true
     Invoke-SigningCase 'NoTests works with PrepareOnly' $testPassword $false $true $false $true
     Invoke-SigningCase 'Missing environment prompts before packaging' $null $true $true
@@ -216,6 +229,55 @@ foreach ($suffix in @('', '-full'))
     Invoke-SigningCase 'Uncommitted changes are committed for publication' $testPassword $false $true $true
 
     $releaseTestState.Dirty = $false
+
+    # Standalone signing accepts paths relative to the PowerShell location, which
+    # does not change System.Environment.CurrentDirectory.
+
+    Push-Location -LiteralPath $fixture
+
+    try
+    {
+        & (Join-Path $scripts 'sign-update.ps1') -KeyPath '.\test.private.pem'
+        Write-Output 'Passed: Standalone signing uses the caller location'
+    }
+    finally
+    {
+        Pop-Location
+    }
+
+    $installer = Join-Path $testRoot 'artifacts/publish/VolturaWeekNumber-Setup-1.0.0-win-x64-full.exe'
+
+    foreach ($length in @(0, (250MB + 1)))
+    {
+        $stream = [IO.File]::OpenWrite($installer)
+
+        try
+        {
+            $stream.SetLength($length)
+        }
+        finally
+        {
+            $stream.Dispose()
+        }
+
+        $failure = $null
+
+        try
+        {
+            & (Join-Path $scripts 'sign-update.ps1') -KeyPath $privateKey
+        }
+        catch
+        {
+            $failure = $_
+        }
+
+        if ($failure -notlike '*installer size*')
+        {
+            throw "Signed an installer size that UpdateVerifier refuses: $length. $failure"
+        }
+
+        Write-Output "Passed: Rejected installer of $length bytes"
+    }
 }
 finally
 {
@@ -224,7 +286,7 @@ finally
     $rsa.Dispose()
     $otherKey.Dispose()
 
-    $resolved = [IO.Path]::GetFullPath($testRoot)
+    $resolved = [IO.Path]::GetFullPath($fixture)
 
     if ([IO.Path]::GetDirectoryName($resolved) -ne [IO.Path]::GetTempPath().TrimEnd('\', '/') -or
         [IO.Path]::GetFileName($resolved) -notlike 'WeekNumber-signing-test-*')

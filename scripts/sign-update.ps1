@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$KeyPath = (Resolve-Path -LiteralPath $KeyPath).ProviderPath
 $version = (Get-Content (Join-Path $root 'version.json') -Raw | ConvertFrom-Json).version
 $publicPath = Join-Path $root 'apps\windows\Features\Updates\update-signing-public.pem'
 
@@ -16,6 +17,7 @@ if (-not (Test-Path -LiteralPath $publicPath))
 $passphrase = $null
 $credential = $null
 $rsa = [Security.Cryptography.RSA]::Create()
+$expected = [Security.Cryptography.RSA]::Create()
 
 try
 {
@@ -36,10 +38,12 @@ try
     }
 
     $rsa.ImportFromEncryptedPem(
-        [IO.File]::ReadAllText([IO.Path]::GetFullPath($KeyPath)),
+        [IO.File]::ReadAllText($KeyPath),
         $credential.Password)
+    # Compare canonical keys. Git may check out the embedded PEM with CRLF.
+    $expected.ImportFromPem([IO.File]::ReadAllText($publicPath))
 
-    if ($rsa.ExportSubjectPublicKeyInfoPem().Trim() -ne [IO.File]::ReadAllText($publicPath).Trim())
+    if ($rsa.ExportSubjectPublicKeyInfoPem() -cne $expected.ExportSubjectPublicKeyInfoPem())
     {
         throw 'Signing key does not match the embedded public key.'
     }
@@ -53,6 +57,13 @@ try
     $assets = @('', '-full') | ForEach-Object {
         $name = "VolturaWeekNumber-Setup-$version-win-x64$_.exe"
         $file = Get-Item -LiteralPath (Join-Path $publish $name)
+
+        # Match UpdateVerifier.MaximumInstallerBytes, including older clients.
+
+        if ($file.Length -le 0 -or $file.Length -gt 250MB)
+        {
+            throw "Unsupported installer size for $name. Expected 1 to 262144000 bytes."
+        }
 
         [ordered]@{
             name = $name
@@ -75,6 +86,7 @@ try
 }
 finally
 {
+    $expected.Dispose()
     $rsa.Dispose()
 
     if ($null -ne $passphrase)

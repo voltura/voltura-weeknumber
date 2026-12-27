@@ -74,12 +74,41 @@ trap
 
 function ConvertTo-ReleaseVersion([string]$Value)
 {
-    if ($Value -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')
+    # AssemblyVersion is x.y.z.0. Roslyn reserves 65535 for wildcard expansion.
+    if ($Value -cnotmatch '\A(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\z' -or
+        [int]$Matches[1] -gt 65534 -or [int]$Matches[2] -gt 65534 -or [int]$Matches[3] -gt 65534)
     {
         throw "Invalid release version '$Value'. Use a stable x.y.z version, for example 1.1.0."
     }
 
     return [version]$Value
+}
+
+function Get-ReleaseInputs
+{
+    # A clean tree after commit cannot reveal edits made between the build
+    # and git add. Include untracked files that the release will stage.
+    $paths = @(git -C $root ls-files --cached --others --exclude-standard -z)
+
+    if ($LASTEXITCODE)
+    {
+        throw 'Could not enumerate the release inputs.'
+    }
+
+    $records = foreach ($path in ($paths -split '\x00' | Sort-Object -CaseSensitive))
+    {
+        if ($path)
+        {
+            $file = Join-Path $root $path
+
+            if ([IO.File]::Exists($file))
+            {
+                (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash + ' ' + $path
+            }
+        }
+    }
+
+    return $records -join "`n"
 }
 
 function Test-ReleaseNotes([string]$Path)
@@ -136,7 +165,13 @@ if (-not (Test-Path -LiteralPath $KeyPath -PathType Leaf))
     throw 'The signing key file does not exist. Check -KeyPath or WEEKNUMBER_KEYPATH.'
 }
 
-$KeyPath = (Resolve-Path -LiteralPath $KeyPath).Path
+$KeyPath = (Resolve-Path -LiteralPath $KeyPath).ProviderPath
+
+if ($KeyPath.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase))
+{
+    throw 'Keep the private signing key outside the repository. Release stages all unignored files.'
+}
+
 # Failed lookups must never be mistaken for an unreleased version.
 
 Write-ReleaseStatus 'Checking signing key and existing GitHub releases...' DarkGray
@@ -254,7 +289,14 @@ Write-ReleaseStatus 'The detailed tool output below is retained for diagnostics.
 
 # Validate the key, build/test once, and sign before committing or pushing.
 
+$buildInputs = Get-ReleaseInputs
+
 & "$PSScriptRoot\sign-update.ps1" -KeyPath $KeyPath -BuildPackages -SkipTests:$NoTests
+
+if ((Get-ReleaseInputs) -cne $buildInputs)
+{
+    throw 'Release inputs changed during packaging. Review the changes and rerun before publishing.'
+}
 
 $assets = @(
     "VolturaWeekNumber-Setup-$Version-win-x64.exe",
@@ -322,11 +364,12 @@ if ($LASTEXITCODE)
     throw 'Release push failed. Resolve the Git error and rerun; no release was published.'
 }
 
-gh api "repos/$repository/commits/$revision" --silent
+$branchPath = ($branch.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
+$remoteRevision = gh api "repos/$repository/git/ref/heads/$branchPath" --jq '.object.sha'
 
-if ($LASTEXITCODE)
+if ($LASTEXITCODE -or $remoteRevision -cne $revision)
 {
-    throw 'Could not verify the pushed release commit.'
+    throw 'Could not verify the pushed release commit at the tip of the GitHub branch.'
 }
 
 gh release create "v$Version" @assets --repo $repository --target $revision --title "Voltura WeekNumber $Version" --notes-file $notes

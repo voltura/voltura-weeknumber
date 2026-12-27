@@ -42,6 +42,10 @@ function git
         {
             $state.Tags
         }
+        'ls-files'
+        {
+            "version.json`0docs/releases/$($state.Target).md`0"
+        }
         add
         {
             Assert ($args[3] -eq '-A') 'All edits must be staged.'
@@ -98,10 +102,20 @@ function gh
         else
         {
             $state.Calls.Add('verify-push')
+            Assert ($args[1] -eq 'repos/voltura/voltura-weeknumber/git/ref/heads/main' -and
+                $args[2] -eq '--jq' -and $args[3] -eq '.object.sha') 'Verify the actual remote branch tip.'
 
             if ($state.Fail -eq 'verify-push')
             {
                 $global:LASTEXITCODE = 1
+            }
+            elseif ($state.Fail -eq 'wrong-tip')
+            {
+                'c' * 40
+            }
+            else
+            {
+                $state.Revision
             }
         }
 
@@ -204,9 +218,16 @@ function Invoke-WorkflowCase([string]$Name, [hashtable]$Options = @{}, [hashtabl
         [IO.File]::WriteAllText("$caseRoot/docs/releases/$($state.Target).md", $state.Notes)
     }
 
-    [IO.File]::WriteAllText("$caseRoot/key.pem", 'simulated key')
+    $state.KeyPath = Join-Path $testRoot ('key-' + [Guid]::NewGuid().ToString('N') + '.pem')
 
-    $env:WEEKNUMBER_KEYPATH = "$caseRoot/key.pem"
+    if ($state.Key -eq 'checkout')
+    {
+        $state.KeyPath = Join-Path $caseRoot 'key.pem'
+    }
+
+    [IO.File]::WriteAllText($state.KeyPath, 'simulated key')
+
+    $env:WEEKNUMBER_KEYPATH = $state.KeyPath
 
     if ($state.Key -eq 'missing')
     {
@@ -220,18 +241,19 @@ function Invoke-WorkflowCase([string]$Name, [hashtable]$Options = @{}, [hashtabl
 
     if ($state.Key -eq 'override')
     {
-        $env:WEEKNUMBER_KEYPATH = "$caseRoot/absent.pem"; $Parameters.KeyPath = "$caseRoot/key.pem"
+        $env:WEEKNUMBER_KEYPATH = "$caseRoot/absent.pem"; $Parameters.KeyPath = $state.KeyPath
     }
 
     [IO.File]::WriteAllText("$caseRoot/scripts/sign-update.ps1", @'
 param([string]$KeyPath, [switch]$BuildPackages, [switch]$SkipTests)
 $state.Calls.Add('sign-build')
-Assert ($KeyPath -eq "$($state.Root)/key.pem" -or $KeyPath -eq (Join-Path $state.Root 'key.pem')) 'Wrong key path.'
+Assert ($KeyPath -eq $state.KeyPath) 'Wrong key path.'
 Assert ([bool]$BuildPackages) 'Packages must be built.'
 Assert ([bool]$SkipTests -eq [bool]$Parameters.NoTests) 'Wrong test selection passed to signing.'
 if ($state.Fail -eq 'sign-build') { throw 'Simulated signing/package failure.' }
 $version = (Get-Content "$PSScriptRoot/../version.json" -Raw | ConvertFrom-Json).version
 Assert ($version -eq $state.Target) 'Build must use selected version.'
+if ($state.Fail -eq 'mid-build') { [IO.File]::AppendAllText("$PSScriptRoot/../version.json", ' ') }
 $publish = "$PSScriptRoot/../artifacts/publish"
 New-Item -ItemType Directory -Path $publish -Force | Out-Null
 foreach ($name in @("VolturaWeekNumber-Setup-$version-win-x64.exe", "VolturaWeekNumber-Setup-$version-win-x64-full.exe", "VolturaWeekNumber-$version-win-x64.zip", "VolturaWeekNumber-Update-$version.json", "VolturaWeekNumber-Update-$version.sig", "stale-$version.txt"))
@@ -260,7 +282,7 @@ foreach ($name in @("VolturaWeekNumber-Setup-$version-win-x64.exe", "VolturaWeek
             Assert (-not $state.Calls.Contains('publish')) "$Name published after failure."
         }
 
-        if ($state.Fail -notin @('commit', 'push', 'verify-push', 'publish'))
+        if ($state.Fail -notin @('commit', 'push', 'verify-push', 'wrong-tip', 'publish'))
         {
             Assert (-not $state.Calls.Contains('git:add')) "$Name staged files after an early failure."
         }
@@ -338,6 +360,10 @@ try
     Invoke-WorkflowCase 'Pushed commit verification failure' @{ Fail = 'verify-push' } @{} 'verify the pushed'
     Invoke-WorkflowCase 'Publication failure' @{ Fail = 'publish' } @{} 'publication failed'
     Invoke-WorkflowCase 'Removed Publish switch' @{} @{ Publish = $true } 'parameter name'
+    Invoke-WorkflowCase 'Signing key inside checkout' @{ Key = 'checkout' } @{} 'outside the repository'
+    Invoke-WorkflowCase 'Unsupported Windows assembly version' @{ Target = '1.1.65535' } @{ Version = '1.1.65535' } 'Invalid release version'
+    Invoke-WorkflowCase 'Changed inputs while packaging' @{ Fail = 'mid-build' } @{} 'changed during packaging'
+    Invoke-WorkflowCase 'Remote branch does not match release' @{ Fail = 'wrong-tip' } @{} 'verify the pushed'
 }
 finally
 {
