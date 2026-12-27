@@ -1,7 +1,8 @@
 param([string]$ShellPath)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$test = Join-Path $root ('artifacts\installer-tests\' + [Guid]::NewGuid().ToString('N'))
+# Exercise UTF-8 journals in a path outside the legacy Windows ANSI code page.
+$test = Join-Path $root ('artifacts\installer-tests\' + [Guid]::NewGuid().ToString('N') + '-' + [char]0x65E5)
 
 New-Item -ItemType Directory -Path $test -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $test '.voltura-installer-test'), 'Isolated maintenance test')
@@ -11,6 +12,11 @@ $version = (Get-Content (Join-Path $root 'version.json') -Raw | ConvertFrom-Json
 $setup = Join-Path $root "artifacts\publish\VolturaWeekNumber-Setup-$version-win-x64.exe"
 $helper = Join-Path $root 'installer\maintain.ps1'
 $target = Join-Path $test 'VolturaWeekNumber'
+$control = Join-Path $test '.VolturaWeekNumber-maintenance'
+$recovery = Join-Path $control 'RecoveryUninstall.exe'
+$testData = Join-Path $test 'Voltura\WeekNumber'
+$testSettings = Join-Path $testData 'settings.json'
+$unicodeName = 'notice-' + [char]0x65E5 + '.txt'
 $shell = if ($ShellPath)
 {
     $ShellPath
@@ -22,14 +28,33 @@ else
 $variant = 'standard'
 $checks = [Collections.Generic.List[string]]::new()
 
+function New-TestEntry([string]$directory, [string]$name)
+{
+    $path = Join-Path $directory $name
+
+    [IO.File]::WriteAllText($path, 'Payload test file')
+
+    return @{
+        path = $name
+        size = (Get-Item -LiteralPath $path).Length
+        sha256 = (Get-FileHash -LiteralPath $path).Hash
+    }
+}
+
 function Prepare-TestPayload([string]$source, [string]$name)
 {
     $prepared = Join-Path $test $name
 
     Copy-Item -LiteralPath $source -Destination $prepared -Recurse
 
-    $originalEntries = Get-Content -LiteralPath (Join-Path $prepared 'payload.json') -Raw | ConvertFrom-Json
+    $manifestPath = Join-Path $prepared 'payload.json'
+    $originalEntries = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
+    $originalEntries = @($originalEntries) + @(New-TestEntry $prepared $unicodeName)
+
+    [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $originalEntries -Depth 4))
+
     # The maintenance helper copies/verifies this fixture; it never executes it.
+
     $uninstallerPath = Join-Path $prepared 'Uninstall.exe'
 
     [IO.File]::WriteAllBytes($uninstallerPath, [byte[]](77, 90, 1, 2, 3, 4))
@@ -45,9 +70,10 @@ function Prepare-TestPayload([string]$source, [string]$name)
         throw 'NSIS payload preparation failed.'
     }
 
-    $preparedEntries = Get-Content -LiteralPath (Join-Path $prepared 'payload.json') -Raw | ConvertFrom-Json
+    $preparedEntries = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
 
-    if (@($preparedEntries).Count -ne (@($originalEntries).Count + 1))
+    if (@($preparedEntries).Count -ne (@($originalEntries).Count + 1) -or
+        $unicodeName -notin $preparedEntries.path)
     {
         throw 'Prepared manifest entry count changed.'
     }
@@ -77,7 +103,7 @@ function Prepare-TestPayload([string]$source, [string]$name)
 
 $payload = Prepare-TestPayload $payload 'prepared-standard'
 
-function Run-Maintenance([string]$mode, [string]$failure = '')
+function Run-Maintenance([string]$mode, [string]$failure = '', [switch]$RemoveSettings)
 {
     $arguments = @(
         '-NoProfile',
@@ -102,10 +128,41 @@ function Run-Maintenance([string]$mode, [string]$failure = '')
         $arguments += @('-FailurePoint', $failure)
     }
 
+    if ($RemoveSettings)
+    {
+        $arguments += '-RemoveSettings'
+    }
+
     & $shell @arguments
 
     return $LASTEXITCODE
 }
+
+$manifestPath = Join-Path $payload 'payload.json'
+$preparedManifest = [IO.File]::ReadAllText($manifestPath)
+$entries = $preparedManifest | ConvertFrom-Json
+$alias = $entries | Where-Object path -eq 'Ical.Net.dll' | ConvertTo-Json | ConvertFrom-Json
+$alias.path = '.\Ical.Net.dll'
+$badManifests = [ordered]@{
+    'missing uninstaller' = @($entries | Where-Object path -ne 'Uninstall.exe')
+    'missing calendar library' = @($entries | Where-Object path -ne 'Ical.Net.dll')
+    'installed app marked portable' = @($entries) + @(New-TestEntry $payload 'portable.marker')
+    'duplicate path alias' = @($entries) + @($alias)
+}
+
+foreach ($case in $badManifests.Keys)
+{
+    [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $badManifests[$case] -Depth 4))
+
+    if ((Run-Maintenance 'Install') -eq 0 -or (Test-Path -LiteralPath $target))
+    {
+        throw "Accepted malformed payload: $case."
+    }
+
+    $checks.Add("Reject $case before installation")
+}
+
+[IO.File]::WriteAllText($manifestPath, $preparedManifest)
 
 if ((Run-Maintenance 'Install' 'AfterPromotion') -eq 0 -or
     (Test-Path -LiteralPath $target))
@@ -115,12 +172,13 @@ if ((Run-Maintenance 'Install' 'AfterPromotion') -eq 0 -or
 
 $checks.Add('Fresh installation rollback')
 
-if ((Run-Maintenance 'Install') -ne 0)
+if ((Run-Maintenance 'Install') -ne 0 -or
+    -not (Test-Path -LiteralPath (Join-Path $target $unicodeName)))
 {
     throw 'Fresh isolated installation failed.'
 }
 
-$checks.Add('Fresh installation and health check')
+$checks.Add('Fresh installation, UTF-8 manifest and health check')
 
 $original = (Get-FileHash -LiteralPath (Join-Path $target 'VolturaWeekNumber.exe')).Hash
 
@@ -248,12 +306,17 @@ if ((Run-Maintenance 'Install') -ne 0)
 
 $checks.Add('Recover an interrupted upgrade from its journal')
 
-if ((Run-Maintenance 'Uninstall') -ne 0 -or (Test-Path -LiteralPath $target))
+New-Item -ItemType Directory -Path $testData -Force | Out-Null
+[IO.File]::WriteAllText($testSettings, 'Keep me by default')
+[IO.File]::WriteAllText($recovery, 'Old recovery uninstaller')
+
+if ((Run-Maintenance 'Uninstall') -ne 0 -or (Test-Path -LiteralPath $target) -or
+    (Test-Path -LiteralPath $recovery) -or -not (Test-Path -LiteralPath $testSettings))
 {
     throw 'Uninstall failed.'
 }
 
-$checks.Add('Owned uninstall')
+$checks.Add('Remove owned installation and recovery copy while retaining user settings by default')
 
 if ((Run-Maintenance 'Install') -ne 0)
 {
@@ -279,12 +342,48 @@ $journal = [ordered]@{
     ($journal | ConvertTo-Json))
 
 if ((Run-Maintenance 'Uninstall') -ne 0 -or
-    (Test-Path -LiteralPath $backup))
+    (Test-Path -LiteralPath $backup) -or -not (Test-Path -LiteralPath $testSettings))
 {
     throw 'Interrupted partial removal did not complete.'
 }
 
 $checks.Add('Finish interrupted partial removal without restoring incomplete files')
+
+if ((Run-Maintenance 'Install') -ne 0)
+{
+    throw 'Setup for settings removal failed.'
+}
+
+$held = [IO.File]::Open($testSettings, 'Open', 'Read', 'None')
+
+try
+{
+    if ((Run-Maintenance 'Uninstall' -RemoveSettings) -eq 0 -or
+        -not (Test-Path -LiteralPath $journalPath) -or -not (Test-Path -LiteralPath $recovery))
+    {
+        throw 'A locked settings file should leave removal recoverable.'
+    }
+
+    $pending = [IO.File]::ReadAllText($journalPath) | ConvertFrom-Json
+
+    if ($pending.Phase -ne 'Removing' -or $pending.RemoveSettings -ne $true)
+    {
+        throw 'Removal journal lost the user choice.'
+    }
+}
+finally
+{
+    $held.Dispose()
+}
+
+if ((Run-Maintenance 'Uninstall') -ne 0 -or
+    (Test-Path -LiteralPath $testData) -or (Test-Path -LiteralPath $journalPath) -or
+    (Test-Path -LiteralPath $recovery))
+{
+    throw 'A removal retry should honor the prior selection and clean up recovery files.'
+}
+
+$checks.Add('Retry locked settings removal using the saved uninstall choice')
 
 $payload = Prepare-TestPayload (Join-Path $root 'artifacts\payload-full') 'prepared-full'
 $setup = Join-Path $root "artifacts\publish\VolturaWeekNumber-Setup-$version-win-x64-full.exe"
@@ -322,6 +421,27 @@ if ([IO.File]::ReadAllText((Join-Path $target 'unrelated.txt')) -ne 'preserve')
 }
 
 $checks.Add('Reject unowned existing directory')
+
+# Even an owned target must survive an inconsistent journal. A failed
+# recovery must preserve the evidence for retry or diagnosis.
+
+$marker = Join-Path $target 'installation.marker'
+
+[IO.File]::WriteAllText($marker, 'VolturaWeekNumber.Installation.v1')
+
+$journal.Mode = 'Damaged'
+$journal.Phase = 'Promoted'
+$journal.HadPrevious = $false
+
+[IO.File]::WriteAllText($journalPath, ($journal | ConvertTo-Json))
+
+if ((Run-Maintenance 'Uninstall') -eq 0 -or -not (Test-Path -LiteralPath $journalPath) -or
+    -not (Test-Path -LiteralPath $marker))
+{
+    throw 'An invalid maintenance journal changed the installation.'
+}
+
+$checks.Add('Reject inconsistent journal before any file moves')
 
 $report = [ordered]@{
     passed = $checks.Count

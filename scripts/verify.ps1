@@ -21,6 +21,8 @@ try
     }
 
     Write-Output 'PowerShell syntax checks passed.'
+    & "$PSScriptRoot\test-maintenance-recovery.ps1"
+    & "$PSScriptRoot\test-prerequisite.ps1"
     & "$PSScriptRoot\test-release-signing.ps1"
     & "$PSScriptRoot\test-release-workflow.ps1"
 }

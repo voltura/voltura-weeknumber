@@ -28,29 +28,54 @@ if ($TestRoot)
 $target = [IO.Path]::GetFullPath((Join-Path $base $product))
 $control = Join-Path $base '.VolturaWeekNumber-maintenance'
 $journalPath = Join-Path $control 'journal.json'
+$recovery = Join-Path $control 'RecoveryUninstall.exe'
 $markerText = 'VolturaWeekNumber.Installation.v1'
 $script:transaction = $null
 $script:completedRemoval = $false
 $script:restartPrevious = $false
 
-function Assert-OwnedPath([string]$path, [switch]$AllowTarget)
+function Assert-OwnedPath([string]$path, [ValidateSet('stage', 'backup')][string]$Kind)
 {
     $resolved = [IO.Path]::GetFullPath($path)
 
-    if ($AllowTarget -and $resolved -eq $target)
-    {
-        return
-    }
-
-    if ([IO.Path]::GetDirectoryName($resolved) -ne [IO.Path]::GetFullPath($base))
+    if ([IO.Path]::GetDirectoryName($resolved) -ne [IO.Path]::GetFullPath($base).TrimEnd('\'))
     {
         throw 'Maintenance path escaped installation parent.'
     }
 
-    if ([IO.Path]::GetFileName($resolved) -notmatch '^\.VolturaWeekNumber-(stage|backup|removed)-[a-f0-9]{32}$')
+    if ([IO.Path]::GetFileName($resolved) -notmatch '^\.VolturaWeekNumber-(stage|backup)-[a-f0-9]{32}\z' -or
+        ($Kind -and $Kind -ne $Matches[1]))
     {
         throw 'Unrecognized maintenance directory.'
     }
+}
+
+function Assert-Transaction($tx)
+{
+    # Unknown or inconsistent journal entries cannot authorize a rollback.
+    if ($tx.Mode -notin @('Install', 'Uninstall') -or $tx.HadPrevious -isnot [bool] -or
+        $tx.PreviousVariant -notin @('standard', 'full') -or
+        ($tx.PSObject.Properties['RemoveSettings'] -and $tx.RemoveSettings -isnot [bool]))
+    {
+        throw 'Invalid maintenance journal.'
+    }
+
+    $phases = if ($tx.Mode -eq 'Install')
+    {
+        @('Preparing', 'Staged', 'Promoting', 'Promoted', 'Healthy', 'Registered', 'Committed', 'Restoring')
+    }
+    else
+    {
+        @('Preparing', 'Removing', 'Restoring')
+    }
+
+    if ($tx.Phase -notin $phases -or ($tx.Phase -in @('Restoring', 'Removing') -and -not $tx.HadPrevious))
+    {
+        throw 'Invalid maintenance phase.'
+    }
+
+    Assert-OwnedPath $tx.Stage -Kind 'stage'
+    Assert-OwnedPath $tx.Backup -Kind 'backup'
 }
 
 function Assert-NoLinks([string]$path)
@@ -122,14 +147,17 @@ function Stop-OwnedProcess
 
     foreach ($process in Get-Process -Name VolturaWeekNumber -ErrorAction SilentlyContinue)
     {
-        if ($process.Path -and [IO.Path]::GetFullPath($process.Path) -eq $expected)
+        # A concurrent health check or portable copy can exit between reads.
+        $processPath = $process.Path
+
+        if ($processPath -and [IO.Path]::GetFullPath($processPath) -eq $expected -and -not $process.HasExited)
         {
             if ($Mode -eq 'Install')
             {
                 $script:restartPrevious = $true
             }
 
-            Stop-Process -Id $process.Id -Force
+            Stop-Process -InputObject $process -Force
 
             if (-not $process.WaitForExit(15000))
             {
@@ -234,9 +262,6 @@ function Restore-Transaction
 
     $tx = $script:transaction
 
-    Assert-OwnedPath $tx.Stage
-    Assert-OwnedPath $tx.Backup
-
     if ($tx.Mode -eq 'Install' -and $tx.Phase -eq 'Committed')
     {
         # Backup deletion may already be partial. Keep the healthy installed target.
@@ -248,7 +273,7 @@ function Restore-Transaction
 
     if ($tx.Mode -eq 'Uninstall' -and $tx.Phase -eq 'Removing')
     {
-        Complete-Removal $tx.Backup
+        Complete-Removal $tx
         Remove-Item -LiteralPath $journalPath -Force
 
         $script:completedRemoval = $true
@@ -265,14 +290,33 @@ function Restore-Transaction
         {
             Assert-Installation $target
 
-            $failed = Join-Path $base ('.VolturaWeekNumber-stage-' + [Guid]::NewGuid().ToString('N'))
+            if (Test-Path -LiteralPath $tx.Stage)
+            {
+                throw 'Rollback staging directory is already occupied.'
+            }
 
-            Move-Item -LiteralPath $target -Destination $failed
-            Remove-Owned $failed
+            # Keep the failed payload under its journaled name. Cleanup may
+            # need another attempt, but should not hold up the old installation.
+
+            Move-Item -LiteralPath $target -Destination $tx.Stage
         }
 
+        $tx.Phase = 'Restoring'
+
+        Write-Journal
         Move-Item -LiteralPath $tx.Backup -Destination $target
+    }
+
+    if ($tx.Phase -eq 'Restoring' -or
+        ($tx.Mode -eq 'Uninstall' -and $tx.HadPrevious -and $tx.Phase -eq 'Preparing'))
+    {
+        Assert-Installation $target
         Register-Installation $tx.PreviousVariant
+
+        if ($tx.Mode -eq 'Uninstall' -and (Test-Path -LiteralPath $recovery))
+        {
+            Remove-Item -LiteralPath $recovery -Force
+        }
     }
     elseif (-not $tx.HadPrevious -and $tx.Phase -in @('Promoting', 'Promoted', 'Healthy', 'Registered'))
     {
@@ -300,18 +344,41 @@ function Restore-Transaction
     Remove-Item -LiteralPath $journalPath -Force -ErrorAction SilentlyContinue
 }
 
-function Complete-Removal([string]$removalPath)
+function Complete-Removal($tx)
 {
     # Removal is forward-recoverable once deletion starts; never restore a partial directory.
-    Remove-Owned $removalPath
+    # Older journals lack this choice. Preserve user data in that case.
+    if ($tx.PSObject.Properties['RemoveSettings'] -and $tx.RemoveSettings)
+    {
+        $dataRoot = if ($TestRoot)
+        {
+            $base
+        }
+        else
+        {
+            [Environment]::GetFolderPath('LocalApplicationData')
+        }
+        $parent = Join-Path $dataRoot 'Voltura'
+        $data = Join-Path $parent 'WeekNumber'
+
+        if ((Test-Path -LiteralPath $parent) -and
+            ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))
+        {
+            throw 'Linked data directories are not supported.'
+        }
+
+        Assert-NoLinks $data
+
+        if (Test-Path -LiteralPath $data)
+        {
+            Remove-Item -LiteralPath $data -Recurse -Force
+        }
+    }
+
+    Remove-Owned $tx.Backup
 
     if (-not $TestRoot)
     {
-        if (Test-Path $registryPath)
-        {
-            Remove-Item -LiteralPath $registryPath -Recurse -Force
-        }
-
         Sync-StartMenuShortcut -Remove
 
         $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -328,6 +395,18 @@ function Complete-Removal([string]$removalPath)
         {
             Remove-ItemProperty -Path $run -Name 'Voltura WeekNumber'
         }
+
+        # Keep recovery registered until shortcut and startup cleanup succeed.
+
+        if (Test-Path -LiteralPath $registryPath)
+        {
+            Remove-Item -LiteralPath $registryPath -Recurse -Force
+        }
+    }
+
+    if (Test-Path -LiteralPath $recovery)
+    {
+        Remove-Item -LiteralPath $recovery -Force
     }
 }
 
@@ -354,7 +433,13 @@ try
             throw 'Invalid maintenance journal.'
         }
 
-        $script:transaction = Get-Content -LiteralPath $journalPath -Raw | ConvertFrom-Json
+        # Write-Journal emits UTF-8 even on Windows PowerShell 5.1.
+
+        $pending = [IO.File]::ReadAllText($journalPath) | ConvertFrom-Json
+
+        Assert-Transaction $pending
+
+        $script:transaction = $pending
 
         Restore-Transaction
 
@@ -388,12 +473,13 @@ try
         throw 'Invalid installed package variant.'
     }
 
-    $script:transaction = [ordered]@{
+    $script:transaction = [pscustomobject][ordered]@{
         Mode = $Mode
         Stage = $stage
         Backup = $backup
         HadPrevious = [bool]$hadPrevious
         PreviousVariant = $previousVariant
+        RemoveSettings = [bool]$RemoveSettings
         Phase = 'Preparing'
     }
 
@@ -407,12 +493,10 @@ try
         }
 
         Stop-OwnedProcess
+        Copy-Item -LiteralPath (Join-Path $target 'Uninstall.exe') -Destination $recovery -Force
 
         if (-not $TestRoot)
         {
-            $recovery = Join-Path $control 'RecoveryUninstall.exe'
-
-            Copy-Item -LiteralPath (Join-Path $target 'Uninstall.exe') -Destination $recovery -Force
             New-ItemProperty -Path $registryPath -Name UninstallString -Value ('"' + $recovery + '"') -PropertyType String -Force |
                 Out-Null
         }
@@ -422,23 +506,7 @@ try
         $script:transaction.Phase = 'Removing'
 
         Write-Journal
-
-        if (-not $TestRoot)
-        {
-            if ($RemoveSettings)
-            {
-                $data = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Voltura\WeekNumber'))
-
-                Assert-NoLinks $data
-
-                if (Test-Path -LiteralPath $data)
-                {
-                    Remove-Item -LiteralPath $data -Recurse -Force
-                }
-            }
-        }
-
-        Complete-Removal $backup
+        Complete-Removal $script:transaction
     }
     else
     {
@@ -456,7 +524,7 @@ try
             throw 'Payload manifest too large.'
         }
 
-        $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
+        $manifest = [IO.File]::ReadAllText($manifestFile) | ConvertFrom-Json
 
         New-Item -ItemType Directory -Path $stage | Out-Null
 
@@ -465,17 +533,24 @@ try
 
         foreach ($entry in $manifest)
         {
-            $relative = [string]$entry.path
+            $relative = ([string]$entry.path).Replace('/', '\')
 
-            if ([IO.Path]::IsPathRooted($relative) -or
-                $relative -match '(^|[\\/])\.\.([\\/]|$)' -or
-                $relative.Contains(':') -or
+            foreach ($part in $relative.Split('\'))
+            {
+                if (-not $part -or $part.EndsWith('.') -or $part.EndsWith(' ') -or
+                    $part.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0)
+                {
+                    throw 'Invalid payload path component.'
+                }
+            }
+
+            if ($relative -in @('portable.marker', 'installation.marker', 'package.variant', 'Maintenance.exe', 'payload.json') -or
                 $seen.ContainsKey($relative))
             {
                 throw 'Invalid or duplicate payload path.'
             }
 
-            $seen[$relative] = $true
+            $seen[$relative] = [long]$entry.size
             $source = [IO.Path]::GetFullPath((Join-Path $Payload $relative))
 
             if (-not $source.StartsWith(
@@ -505,10 +580,13 @@ try
         foreach ($required in @(
                 'VolturaWeekNumber.exe',
                 'VolturaWeekNumber.dll',
+                'Ical.Net.dll',
+                'NodaTime.dll',
+                'Uninstall.exe',
                 'VolturaWeekNumber.runtimeconfig.json',
                 'VolturaWeekNumber.deps.json'))
         {
-            if (-not $seen.ContainsKey($required))
+            if (-not $seen.ContainsKey($required) -or $seen[$required] -lt 1)
             {
                 throw ('Required payload file missing: ' + $required)
             }
@@ -546,18 +624,24 @@ try
             -PassThru `
             -WindowStyle Hidden
 
-        if (-not $health.WaitForExit(30000))
+        try
         {
-            $health.Kill()
-            throw 'Application health check timed out.'
-        }
+            if (-not $health.WaitForExit(30000))
+            {
+                $health.Kill()
+                [void]$health.WaitForExit(15000)
+                throw 'Application health check timed out.'
+            }
 
-        if ($health.ExitCode -ne 0)
+            if ($health.ExitCode -ne 0)
+            {
+                throw 'Application health check failed.'
+            }
+        }
+        finally
         {
-            throw 'Application health check failed.'
+            $health.Dispose()
         }
-
-        $health.Dispose()
 
         $script:transaction.Phase = 'Healthy'
 

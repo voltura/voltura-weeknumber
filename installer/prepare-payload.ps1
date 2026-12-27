@@ -8,7 +8,9 @@ Set-StrictMode -Version Latest
 # instead retains an extra array wrapper in Windows PowerShell 5.1.
 
 $manifestPath = Join-Path $Payload 'payload.json'
-$entries = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+# The package writer uses UTF-8 without a BOM. Windows PowerShell otherwise
+# reads it using the local ANSI code page.
+$entries = [IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
 $manifest = @($entries)
 
 foreach ($entry in $manifest)
