@@ -9,10 +9,10 @@ public sealed class WeekLookupViewModel : INotifyPropertyChanged
     private CalendarOptions _options = new();
     private string _yearInput = string.Empty;
     private string _weekInput = string.Empty;
-    private string _lastDefaultYear = string.Empty;
-    private string _lastDefaultWeek = string.Empty;
-    private string _resultText = string.Empty;
-    private string _errorText = string.Empty;
+    private bool _edited;
+    private bool _invalid;
+    private string? _convention;
+    private CultureInfo? _displayCulture;
     private WeekReference[] _references = [];
     public bool CanCopyWeek => _references.Length > 0;
 
@@ -24,67 +24,89 @@ public sealed class WeekLookupViewModel : INotifyPropertyChanged
     public string YearInput
     {
         get => _yearInput;
-        set => SetField(ref _yearInput, value, nameof(YearInput));
+        set => SetInput(ref _yearInput, value, nameof(YearInput), edited: true);
     }
 
     public string WeekInput
     {
         get => _weekInput;
-        set => SetField(ref _weekInput, value, nameof(WeekInput));
+        set => SetInput(ref _weekInput, value, nameof(WeekInput), edited: true);
     }
 
-    public string ResultText
-    {
-        get => _resultText;
-        private set => SetField(ref _resultText, value, nameof(ResultText));
-    }
+    public string ResultText => string.Join(Environment.NewLine, _references.Select(reference =>
+        $"{Format(reference.Range.Start)} – {Format(reference.Range.End)}"));
 
-    public string ErrorText
-    {
-        get => _errorText;
-        private set => SetField(ref _errorText, value, nameof(ErrorText));
-    }
+    public string ErrorText => _invalid
+        ? Strings.Current["InvalidWeekLookup"]
+        : string.Empty;
 
     public void Apply(CalendarOptions options)
     {
         _options = options;
-        ClearResult();
+
+        if (_convention is not null)
+        {
+            RefreshContext();
+        }
+    }
+
+    internal void RefreshIfOpened(DateTime today)
+    {
+        if (_convention is not null)
+        {
+            Refresh(today);
+        }
     }
 
     public void Refresh(DateTime today)
     {
-        var followsToday = _lastDefaultYear.Length == 0
-            || (YearInput == _lastDefaultYear && WeekInput == _lastDefaultWeek);
-        WeekResult result;
+        RefreshContext();
 
-        try
-        {
-            result = WeekCalculator.Calculate(
-                DateOnly.FromDateTime(today),
-                _options,
-                CultureInfo.CurrentCulture
-            );
-        }
-        catch (ArgumentOutOfRangeException)
+        if (_edited)
         {
             return;
         }
 
-        var year = (result.IsoYear ?? today.Year).ToString(CultureInfo.InvariantCulture);
-        var week = result.Number.ToString(CultureInfo.InvariantCulture);
+        string year;
+        string week;
 
-        if (followsToday)
+        try
         {
-            YearInput = year;
-            WeekInput = week;
+            var result = WeekCalculator.Calculate(DateOnly.FromDateTime(today), _options, CultureInfo.CurrentCulture);
+
+            year = (result.IsoYear ?? today.Year).ToString(CultureInfo.InvariantCulture);
+            week = result.Number.ToString(CultureInfo.InvariantCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            year = week = string.Empty;
         }
 
-        _lastDefaultYear = year;
-        _lastDefaultWeek = week;
+        SetInput(ref _yearInput, year, nameof(YearInput), edited: false);
+        SetInput(ref _weekInput, week, nameof(WeekInput), edited: false);
+    }
+
+    private void RefreshContext()
+    {
+        var convention = WeekCalculator.ConventionIdentity(_options, CultureInfo.CurrentCulture);
+
+        if (_convention != convention)
+        {
+            _convention = convention;
+            ClearResult();
+        }
+
+        if (_displayCulture != Strings.Current.Culture)
+        {
+            _displayCulture = Strings.Current.Culture;
+            NotifyText();
+        }
     }
 
     public void Find()
     {
+        RefreshContext();
+
         if (
             !int.TryParse(YearInput, NumberStyles.None, CultureInfo.InvariantCulture, out var year)
             || !int.TryParse(WeekInput, NumberStyles.None, CultureInfo.InvariantCulture, out var week)
@@ -92,54 +114,44 @@ public sealed class WeekLookupViewModel : INotifyPropertyChanged
             || week is < 1 or > 56
         )
         {
-            ShowError();
+            SetResult([], invalid: true);
 
             return;
         }
 
-        var ranges = WeekCalculator.FindRanges(
-            year,
-            week,
-            _options,
-            CultureInfo.CurrentCulture
-        );
+        var region = CultureInfo.CurrentCulture;
+        var ranges = WeekCalculator.FindRanges(year, week, _options, region);
+        var references = ranges.Select(range => new WeekReference(
+            WeekCalculator.FindAnchor(range, week, _options, region), week, range, year)).ToArray();
 
-        if (ranges.Count == 0)
-        {
-            ShowError();
-
-            return;
-        }
-
-        ResultText = string.Join(
-            Environment.NewLine,
-            ranges.Select(range =>
-                $"{Format(range.Start)} – {Format(range.End)}"
-            )
-        );
-        _references = ranges.Select(range => new WeekReference(range.Start, week, range, year)).ToArray();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
-        ErrorText = string.Empty;
+        SetResult(references, invalid: references.Length == 0);
     }
 
-    private static string Format(DateOnly date) =>
-        date.ToDateTime(TimeOnly.MinValue).ToString("D", Strings.Current.Culture);
-
-    private void ShowError()
-    {
-        ClearResult();
-        ErrorText = Strings.Current["InvalidWeekLookup"];
-    }
+    private static string Format(DateOnly date) => date.ToString("D", Strings.Current.Culture);
 
     private void ClearResult()
     {
-        _references = [];
-        ResultText = string.Empty;
-        ErrorText = string.Empty;
+        if (_invalid || CanCopyWeek)
+        {
+            SetResult([], invalid: false);
+        }
+    }
+
+    private void SetResult(WeekReference[] references, bool invalid)
+    {
+        _references = references;
+        _invalid = invalid;
+        NotifyText();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCopyWeek)));
     }
 
-    private void SetField(ref string field, string value, string property)
+    private void NotifyText()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ResultText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ErrorText)));
+    }
+
+    private void SetInput(ref string field, string value, string property, bool edited)
     {
         if (field == value)
         {
@@ -147,12 +159,8 @@ public sealed class WeekLookupViewModel : INotifyPropertyChanged
         }
 
         field = value;
-
-        if (property is nameof(YearInput) or nameof(WeekInput))
-        {
-            ClearResult();
-        }
-
+        _edited |= edited;
+        ClearResult();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 }

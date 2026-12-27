@@ -241,6 +241,7 @@ public sealed class CalendarViewModel : INotifyPropertyChanged
             ClearCopyResult();
         }
 
+        WeekLookup.RefreshIfOpened(today);
         DayOfYear.Refresh(today);
         JulianDay.Refresh(today);
         DateSpan.Refresh(today);
