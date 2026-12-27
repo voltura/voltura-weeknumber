@@ -209,6 +209,37 @@ public sealed class CalendarImportSafetyTests
     }
 
     [Fact]
+    public async Task ChangedButStillParseableSavedCalendarIsIsolated()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "VolturaWeekNumber-tests", Guid.NewGuid().ToString("N"));
+        var token = TestContext.Current.CancellationToken;
+
+        try
+        {
+            await using var store = new ImportedCalendarStore(root);
+            var source = await store.ImportContentAsync(CalendarImportTests.Calendar(CalendarImportTests.Meeting), "test.ics");
+            var path = Path.Combine(root, "Calendars", source.Id + ".json");
+            var damaged = source with { Content = source.Content.Replace("Planning", "Wrong event", StringComparison.Ordinal) };
+
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(damaged), token);
+
+            await using var reopened = new ImportedCalendarStore(root);
+
+            await reopened.LoadAsync();
+            Assert.Empty(reopened.Sources);
+            Assert.Equal(Path.GetFileName(path), Assert.Single(reopened.FailedSources).FileName);
+            Assert.True(File.Exists(path));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ShutdownCancelsAndWaitsForOutstandingOperations()
     {
         var store = new ImportedCalendarStore(Path.GetTempPath());

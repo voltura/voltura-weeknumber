@@ -26,6 +26,22 @@ internal static class CalendarImport
     internal const int MaximumOccurrences = 10000;
     internal const int MaximumEvaluationIncrements = 10000;
 
+    internal static async Task<string> ReadTextAsync(Stream input, CancellationToken token)
+    {
+        // Matching the UTF-8 preamble keeps StreamReader on the strict decoder.
+        // Otherwise BOM detection switches it to the replacement-character fallback.
+        using var reader = new StreamReader(input, new UTF8Encoding(true, true), true, leaveOpen: true);
+
+        try
+        {
+            return await reader.ReadToEndAsync(token).ConfigureAwait(false);
+        }
+        catch (DecoderFallbackException error)
+        {
+            throw new InvalidDataException("CalendarImportInvalid", error);
+        }
+    }
+
     internal static ImportedCalendar Parse(string content, string fileName, Guid? id = null)
     {
         if (string.IsNullOrWhiteSpace(content) || string.IsNullOrWhiteSpace(fileName)
@@ -252,7 +268,7 @@ internal static class CalendarImport
                 : last.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
             SkipHistory(calendar, start, cancellationToken);
-            ValidateEvaluationRange(calendar, end, cancellationToken);
+            ValidateEvaluationRange(calendar, start, end, cancellationToken);
 
             var count = 0;
             var periodLookups = new Dictionary<CalendarEvent, Dictionary<StartKey, Period>?>(ReferenceEqualityComparer.Instance);
@@ -333,6 +349,11 @@ internal static class CalendarImport
         return result;
     }
 
+    private static bool HasFilters(RecurrencePattern rule) =>
+        rule.ByMonth.Count + rule.ByWeekNo.Count + rule.ByYearDay.Count + rule.ByMonthDay.Count
+        + rule.ByDay.Count + rule.ByHour.Count + rule.ByMinute.Count + rule.BySecond.Count
+        + rule.BySetPosition.Count != 0;
+
     // Operate on a fresh projection only. Never edit stored ICS or shorten the safety
     // estimate for a rule the library will still seek from its original DTSTART.
     private static void SkipHistory(Ical.Net.Calendar calendar, DateTime start, CancellationToken token)
@@ -350,24 +371,22 @@ internal static class CalendarImport
             var rule = entry.RecurrenceRules[0];
             var origin = entry.DtStart!;
 
-            if (rule.Interval < 1 || origin.Value >= start || overrides.Contains(entry.Uid)
-                || entry.RecurrenceDates.GetAllPeriods().Any() || entry.RecurrenceDates.GetAllDates().Any() || entry.ExceptionRules.Count != 0)
+            if (rule.Interval < 1 || origin.Value >= start || entry.ExceptionRules.Count != 0)
 #pragma warning restore CS0618
             {
                 continue;
             }
 
-            // The lookback already includes duration, explicit periods and two offset days.
+            // Drop only the expired rule. Additional dates and exceptions moved
+            // into this range can still occur after its last scheduled start.
 
             if (rule.Until is { } until && until.Value < start && (start - until.Value).TotalDays > 2)
             {
-                calendar.Events.Remove(entry);
+                entry.RecurrenceRule = null;
                 continue;
             }
 
-            if (rule.ByMonth.Count + rule.ByWeekNo.Count + rule.ByYearDay.Count + rule.ByMonthDay.Count
-                + rule.ByDay.Count + rule.ByHour.Count + rule.ByMinute.Count + rule.BySecond.Count
-                + rule.BySetPosition.Count != 0)
+            if (HasFilters(rule))
             {
                 continue;
             }
@@ -390,20 +409,23 @@ internal static class CalendarImport
                 continue;
             }
 
-            if (seconds > 0 && rule.Count is > 0 and <= MaximumOccurrences
+            if (seconds > 0 && rule.Count is > 0
                 && (start - origin.Value).TotalSeconds > seconds * rule.Interval * rule.Count.Value + 172800)
             {
-                calendar.Events.Remove(entry);
+                entry.RecurrenceRule = null;
                 continue;
             }
 
-            // Advance plain weekly masters by whole intervals, keeping one prior
+            // Advance plain daily and weekly masters by whole intervals, keeping one prior
             // occurrence. Other patterns retain their original semantics and limits.
 
-            if (rule.Frequency == FrequencyType.Weekly && rule.Count is null && rule.Until is null
+            if (rule.Frequency is FrequencyType.Daily or FrequencyType.Weekly && rule.Count is null && rule.Until is null
+                && !overrides.Contains(entry.Uid) && !entry.RecurrenceDates.GetAllPeriods().Any() && !entry.RecurrenceDates.GetAllDates().Any()
                 && !entry.ExceptionDates.GetAllDates().Any() && rule.Interval <= 520000)
             {
-                var step = 7 * rule.Interval;
+                var step = rule.Frequency == FrequencyType.Weekly
+                    ? 7 * rule.Interval
+                    : rule.Interval;
                 var days = ((start - origin.Value).Days / step - 1) * step;
 
                 if (days > 0)
@@ -421,7 +443,7 @@ internal static class CalendarImport
         }
     }
 
-    private static void ValidateEvaluationRange(Ical.Net.Calendar calendar, DateTime end, CancellationToken token)
+    private static void ValidateEvaluationRange(Ical.Net.Calendar calendar, DateTime start, DateTime end, CancellationToken token)
     {
         // Ical.Net advances from DTSTART one interval at a time before yielding. Its unmatched
         // limit does not cover that traversal, including for exception rules. Bound it upfront.
@@ -457,13 +479,25 @@ internal static class CalendarImport
                     throw new InvalidDataException("CalendarImportInvalid");
                 }
 
-                // Include the extra query day and time-zone offsets. Do not cap by COUNT or
-                // UNTIL: the library's initial seek can traverse beyond those bounds.
+                // Include both offset days. A historical seek can traverse beyond
+                // COUNT or UNTIL, even when there are no occurrences in the view.
 
                 var span = Math.Max(0, (end - entry.DtStart!.Value).TotalSeconds) + 2 * 86400d;
                 var increments = Math.Ceiling(span / (seconds * rule.Interval)) + 1;
+
+                // A fixed-step timed series starting inside the search window has
+                // no history to seek, no skipped local times and no unmatched dates.
+
+                if (rule.Count is > 0 && rule.Frequency is FrequencyType.Secondly or FrequencyType.Minutely or FrequencyType.Hourly
+                    && entry.DtStart.HasTime && (entry.DtStart.IsFloating || entry.DtStart.IsUtc)
+                    && entry.DtStart.Value >= start && !HasFilters(rule))
+                {
+                    increments = Math.Min(increments, rule.Count.Value + 1d);
+                }
+
                 // Bound the intermediate BY* product, including the list materialized by
                 // negative BYSETPOS. Use conservative day bounds for each frequency.
+
                 var days = rule.Frequency switch
                 {
                     FrequencyType.Yearly => 366d,

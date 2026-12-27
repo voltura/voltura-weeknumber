@@ -86,6 +86,61 @@ public sealed class CalendarUrlImportTests
     }
 
     [Fact]
+    public async Task APartialResponseCannotReplaceAnEntireSnapshot()
+    {
+        using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.PartialContent)
+        {
+            Content = new StringContent(Calendar, Encoding.UTF8)
+        }));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CalendarUrlImport.DownloadAsync(
+            new Uri("https://example.com/feed"), client, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Utf8PreambleDoesNotDisableStrictDecoding(bool web)
+    {
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(Calendar)).ToArray();
+        var broken = Array.IndexOf(bytes, (byte)'H');
+        var token = TestContext.Current.CancellationToken;
+
+        bytes[broken] = 0xff;
+
+        if (web)
+        {
+            using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(bytes)
+            }));
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => CalendarUrlImport.DownloadAsync(
+                new Uri("https://example.com/feed"), client, token));
+
+            return;
+        }
+
+        var root = Directory.CreateTempSubdirectory("WeekNumber-test-");
+
+        try
+        {
+            var path = Path.Combine(root.FullName, "test.ics");
+
+            await File.WriteAllBytesAsync(path, bytes, token);
+
+            await using var store = new ImportedCalendarStore(root.FullName);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportAsync(path));
+            Assert.Empty(store.Sources);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task ReportsHttpFailureAndHonorsCancellation()
     {
         using var client = new HttpClient(new Handler(_ => new(HttpStatusCode.NotFound)));

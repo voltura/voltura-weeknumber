@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 
 namespace VolturaWeekNumber.Features.Calendar;
@@ -79,6 +78,11 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
 
                     var parsed = CalendarImport.Parse(source.Content, source.FileName, source.Id);
 
+                    if (!string.Equals(parsed.Hash, source.Hash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException("CalendarImportInvalid");
+                    }
+
                     sources.Add(parsed with { ImportedAt = source.ImportedAt });
                 }
                 catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or JsonException
@@ -110,8 +114,7 @@ internal sealed partial class ImportedCalendarStore(string directory) : IDisposa
                 throw new InvalidDataException("CalendarImportLimit");
             }
 
-            using var reader = new StreamReader(input, new UTF8Encoding(false, true), true);
-            var content = await reader.ReadToEndAsync(ShutdownToken).ConfigureAwait(false);
+            var content = await CalendarImport.ReadTextAsync(input, ShutdownToken).ConfigureAwait(false);
 
             return await ImportContentAsync(content, path, replace).ConfigureAwait(false);
         }, ShutdownToken).ConfigureAwait(false);

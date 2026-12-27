@@ -139,6 +139,42 @@ public sealed class CalendarProjectionTests
     }
 
     [Fact]
+    public void LongRunningDailySeriesKeepsItsIntervalAndDuration()
+    {
+        var source = Event("DTEND:19500102T103000\nRRULE:FREQ=DAILY;INTERVAL=2", ":19500102T090000");
+        var items = Events(source);
+        var origin = new DateOnly(1950, 1, 2);
+        var expected = Enumerable.Range(0, 7).Select(First.AddDays)
+            .Where(day => (day.DayNumber - origin.DayNumber) % 2 == 0);
+
+        Assert.Equal(expected, items.Select(item => DateOnly.FromDateTime(item.Start)));
+        Assert.All(items, item => Assert.Equal(TimeSpan.FromMinutes(90), item.End - item.Start));
+    }
+
+    [Theory]
+    [InlineData("UNTIL=19900930T000000")]
+    [InlineData("COUNT=10001")]
+    public void ExpiredRuleDoesNotHideAnAdditionalDateOrMovedInstance(string limit)
+    {
+        var source = Event($"RRULE:FREQ=MINUTELY;{limit}\nRDATE:20260915T090000", ":19800101T090000")
+            + "\n" + Event("RECURRENCE-ID:19800101T090000\nSUMMARY:Moved", ":20260916T110000");
+
+        Assert.Equal([15, 16], Events(source).Select(item => item.Start.Day));
+    }
+
+    [Theory]
+    [InlineData("SECONDLY")]
+    [InlineData("MINUTELY")]
+    public void FixedStepCountLimitsShortInRangeSchedules(string frequency)
+    {
+        var items = Events(Event($"RRULE:FREQ={frequency};COUNT=3"));
+
+        Assert.Equal(3, items.Count);
+        Assert.Equal("CalendarImportLimit", Assert.Throws<InvalidDataException>(() =>
+            Events(Event($"RRULE:FREQ={frequency};COUNT=10001"))).Message);
+    }
+
+    [Fact]
     public void LastSecondOfLastDayIsIncluded()
     {
         var source = Parse(Event("SUMMARY:Last second", ":99991231T235959"));

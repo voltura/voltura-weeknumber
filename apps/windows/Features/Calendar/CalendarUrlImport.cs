@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http;
-using System.Text;
 
 namespace VolturaWeekNumber.Features.Calendar;
 
@@ -30,21 +29,26 @@ internal static class CalendarUrlImport
 
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
-        using var response = await (client ?? Client).GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        using var response = await (client ?? Client).GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
 
         response.EnsureSuccessStatusCode();
+
+        if (response.StatusCode == HttpStatusCode.PartialContent)
+        {
+            throw new HttpRequestException("The calendar server returned a partial snapshot.");
+        }
 
         if (response.Content.Headers.ContentLength > CalendarImport.MaximumBytes)
         {
             throw new InvalidDataException("CalendarImportLimit");
         }
 
-        await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
+        await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
         using var data = new MemoryStream();
         var buffer = new byte[8192];
         int read;
 
-        while ((read = await input.ReadAsync(buffer, timeout.Token)) != 0)
+        while ((read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) != 0)
         {
             if (data.Length + read > CalendarImport.MaximumBytes)
             {
@@ -56,8 +60,7 @@ internal static class CalendarUrlImport
 
         data.Position = 0;
 
-        using var reader = new StreamReader(data, new UTF8Encoding(false, true), true);
-        var content = await reader.ReadToEndAsync(timeout.Token);
+        var content = await CalendarImport.ReadTextAsync(data, timeout.Token).ConfigureAwait(false);
         var fileName = Path.GetFileName(uri.LocalPath);
 
         if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
