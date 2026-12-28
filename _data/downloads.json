@@ -1,18 +1,18 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "full": {
-    "file": "VolturaWeekNumber-Setup-2.0.0-win-x64-full.exe",
+    "file": "VolturaWeekNumber-Setup-2.0.1-win-x64-full.exe",
     "mb": "60.8",
-    "sha256": "326dcaef4dfc5ba35faf4c6fa569d8113ba56106605b64c23f41637b73997bd3"
+    "sha256": "ed91cd5caa8d33ac77713f1ece1fb40fbd66645393fe02ef8eacd2880d461033"
   },
   "standard": {
-    "file": "VolturaWeekNumber-Setup-2.0.0-win-x64.exe",
+    "file": "VolturaWeekNumber-Setup-2.0.1-win-x64.exe",
     "mb": "2.1",
-    "sha256": "8b8b5b3d4fea401219d91566daf2c89b084f5221ef7c44078a08a5a98982158e"
+    "sha256": "416100397cb6c650cd6ef747a063ba5194f48bedf70ef454a1074489547a9cdd"
   },
   "portable": {
-    "file": "VolturaWeekNumber-2.0.0-win-x64.zip",
+    "file": "VolturaWeekNumber-2.0.1-win-x64.zip",
     "mb": "76.7",
-    "sha256": "660d55ea1b0b9f63e5959639d236dcf1d7df25ac5d7885a996adb6ed5d33ec1d"
+    "sha256": "e0217e44641a59b43896cb13ba66f8712ba7485134baf6641c2bdefa024cc0fa"
   }
 }
