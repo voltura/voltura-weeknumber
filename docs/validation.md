@@ -42,7 +42,7 @@ foreach ($project in 'VolturaWeekNumber.slnx', 'tools/CodeStyle/CodeStyle.csproj
 }
 ```
 
-Compare `global.json` with the supported SDK patches. Check the exact runtime versions in `artifacts/payload-full/VolturaWeekNumber.runtimeconfig.json` and the portable archive. Check the workflow commit pins, NSIS, PSScriptAnalyzer and the signing tools separately. Dependabot checks NuGet, website test packages and GitHub Actions weekly.
+Compare `global.json` with the supported SDK patches. Check both `artifacts/payload-*/VolturaWeekNumber.runtimeconfig.json` files and the portable archive. The standard configuration must request `LatestPatch`. Packaging reads the minimum for NSIS from that configuration and rejects either package below 10.0.16 or with mismatched Core and Desktop versions. Review this minimum when Microsoft publishes new security guidance. Check the workflow commit pins, NSIS, PSScriptAnalyzer and the signing tools separately. Dependabot checks NuGet, website test packages and GitHub Actions weekly.
 
 ## Website tests
 
@@ -54,8 +54,8 @@ try {
     npm ci --ignore-scripts
     npm audit
     npm outdated
-    npx --no-install playwright install chromium webkit
-    foreach ($engine in 'chromium', 'webkit') {
+    npx --no-install playwright install chromium webkit firefox
+    foreach ($engine in 'chromium', 'webkit', 'firefox') {
         $env:PW_BROWSER = $engine
         npm test
         if ($LASTEXITCODE) { throw "Website tests failed in $engine" }

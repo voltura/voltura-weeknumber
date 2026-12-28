@@ -11,7 +11,7 @@ See the week number beside the Windows clock. Click it for a compact calendar or
 | Package | Best for | Runtime |
 | --- | --- | --- |
 | Offline installer | A new installation, including a PC without Internet access | Bundled .NET 10 Desktop |
-| Small installer | A PC that already has .NET 10 Desktop | Downloads the runtime from Microsoft when needed |
+| Small installer | A PC with an up-to-date .NET 10 Desktop runtime | Downloads the runtime from Microsoft when missing or outdated |
 | Portable ZIP | Running from a writable folder without installation | Bundled .NET 10 Desktop |
 
 The installers are self-signed by Voltura AB. Windows may show an unknown publisher warning. [Compare your SHA-256 digest with the published downloads](https://weeknumber.voltura.se/#download). Installed copies can check for updates and download them automatically. You decide when to install. For portable updates, keep the Data folder and replace the program files.

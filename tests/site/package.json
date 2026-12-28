@@ -2,7 +2,7 @@
   "name": "weeknumber-site-checks",
   "private": true,
   "scripts": {
-    "test": "node --test --test-reporter=spec check-site.cjs"
+    "test": "node --test --test-timeout=60000 --test-reporter=spec check-site.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"

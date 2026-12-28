@@ -37,9 +37,9 @@ async function open(t, { width = 1366, height = 768, javaScriptEnabled = true, b
     return route.fulfill({ path: path.join(root, pathname) });
   });
   if (init) await page.addInitScript(init);
-  if (time) await page.clock.setFixedTime(new Date(time));
+  if (time && javaScriptEnabled) await page.clock.setFixedTime(new Date(time));
   await page.goto(site.url);
-  await page.evaluate(() => document.fonts.ready);
+  if (javaScriptEnabled) await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(errors, []);
   return page;
 }

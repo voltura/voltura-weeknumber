@@ -24,10 +24,14 @@ jobs:
           node-version: 26
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
-      - run: npx --no-install playwright install --with-deps chromium webkit
+      - run: npx --no-install playwright install --with-deps chromium webkit firefox
       - name: Test Chromium
         run: npm test
       - name: Test WebKit
         run: npm test
         env:
           PW_BROWSER: webkit
+      - name: Test Firefox
+        run: npm test
+        env:
+          PW_BROWSER: firefox
