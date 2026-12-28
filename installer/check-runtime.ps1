@@ -1,7 +1,10 @@
-param([string[]]$Runtimes)
+param(
+    [string[]]$Runtimes,
+    [Parameter(Mandatory)][int]$MinimumPatch
+)
 
-# The app requests both 10.0.0 frameworks. The latest installed Desktop
-# patch in turn requires its matching Core patch or a newer 10.0.x.
+# The latest installed Desktop patch requires its matching Core patch or
+# a newer 10.0.x. The package supplies the minimum from its runtimeconfig.
 $desktop = -1
 $core = -1
 
@@ -22,4 +25,4 @@ foreach ($line in $Runtimes)
     }
 }
 
-return $desktop -ge 0 -and $core -ge $desktop
+return $desktop -ge $MinimumPatch -and $core -ge $desktop

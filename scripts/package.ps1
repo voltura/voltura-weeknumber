@@ -76,6 +76,10 @@ try
             throw 'Publish failed.'
         }
 
+        $runtimeConfig = Get-Content -LiteralPath (Join-Path $payload 'VolturaWeekNumber.runtimeconfig.json') -Raw |
+            ConvertFrom-Json
+        $runtimePatch = & "$PSScriptRoot\get-runtime-patch.ps1" -RuntimeConfig $runtimeConfig -Variant $variant
+
         if ($variant -eq 'full')
         {
             $nugetRoot = if ($env:NUGET_PACKAGES)
@@ -86,8 +90,6 @@ try
             {
                 Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages'
             }
-            $runtimeConfig = Get-Content -LiteralPath (Join-Path $payload 'VolturaWeekNumber.runtimeconfig.json') -Raw |
-                ConvertFrom-Json
 
             foreach ($framework in $runtimeConfig.runtimeOptions.includedFrameworks)
             {
@@ -141,7 +143,7 @@ try
         }
         $output = Join-Path $publish "VolturaWeekNumber-Setup-$version-win-x64$suffix.exe"
 
-        & $nsis /WX "/DVERSION=$version" "/DVARIANT=$variant" "/DPAYLOAD=$payload" "/DOUTPUT=$output" installer/VolturaWeekNumber.nsi
+        & $nsis /WX "/DVERSION=$version" "/DVARIANT=$variant" "/DRUNTIME_PATCH=$runtimePatch" "/DPAYLOAD=$payload" "/DOUTPUT=$output" installer/VolturaWeekNumber.nsi
 
         if ($LASTEXITCODE)
         {

@@ -3,6 +3,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Match the SDK's serviced runtime in both packages. Installed copies
+         may roll forward to newer patches in the same 10.0 line. -->
+    <TargetLatestRuntimePatch>true</TargetLatestRuntimePatch>
+    <RollForward Condition="'$(SelfContained)' != 'true'">LatestPatch</RollForward>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

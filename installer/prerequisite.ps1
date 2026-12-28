@@ -1,4 +1,5 @@
 param(
+    [Parameter(Mandatory)][int]$MinimumPatch,
     [long]$StatusHandle,
     [long]$ProgressHandle,
     [string]$DownloadText = 'Downloading .NET 10',
@@ -25,7 +26,7 @@ function Test-DesktopRuntime
 
     $runtimes = & $runtimeExe --list-runtimes
 
-    return $LASTEXITCODE -eq 0 -and (& "$PSScriptRoot\check-runtime.ps1" -Runtimes $runtimes)
+    return $LASTEXITCODE -eq 0 -and (& "$PSScriptRoot\check-runtime.ps1" -Runtimes $runtimes -MinimumPatch $MinimumPatch)
 }
 
 function Initialize-RuntimeProgress

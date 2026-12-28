@@ -98,6 +98,9 @@ Section "Install"
   File "maintain.ps1"
   File "prepare-payload.ps1"
 !if "${VARIANT}" == "standard"
+  !ifndef RUNTIME_PATCH
+    !error "RUNTIME_PATCH from the published runtimeconfig is required"
+  !endif
   File "prerequisite.ps1"
   File "check-runtime.ps1"
   runtimeRetry:
@@ -106,7 +109,7 @@ Section "Install"
   IfSilent runtimeRun
   StrCpy $3 '-StatusHandle "$mui.InstFilesPage.Text" -ProgressHandle "$mui.InstFilesPage.ProgressBar" -DownloadText "$(DownloadingRuntime)" -VerifyText "$(VerifyingRuntime)" -InstallText "$(InstallingRuntime)"'
   runtimeRun:
-  nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prerequisite.ps1" $3'
+  nsExec::ExecToStack '"$PowerShell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\prerequisite.ps1" -MinimumPatch ${RUNTIME_PATCH} $3'
   Pop $0
   Pop $1
   StrCmp $1 "" +2
