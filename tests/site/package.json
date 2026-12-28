@@ -1,0 +1,10 @@
+{
+  "name": "weeknumber-site-checks",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-reporter=spec check-site.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

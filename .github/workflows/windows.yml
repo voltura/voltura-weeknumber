@@ -20,5 +20,19 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore VolturaWeekNumber.slnx --locked-mode
+      - run: dotnet restore tools/CodeStyle/CodeStyle.csproj --locked-mode
       - run: dotnet build VolturaWeekNumber.slnx -c Release --no-restore
       - run: dotnet test --solution VolturaWeekNumber.slnx -c Release --no-build
+      - name: Test setup recovery and runtime checks in both PowerShell editions
+        shell: pwsh
+        run: |
+          foreach ($script in 'test-maintenance-recovery', 'test-prerequisite') {
+            & "./scripts/$script.ps1"
+            powershell.exe -NoProfile -NonInteractive -File "./scripts/$script.ps1"
+            if ($LASTEXITCODE) { throw "$script failed in Windows PowerShell." }
+          }
+      - name: Verify release signing and publication with temporary fixtures
+        shell: pwsh
+        run: |
+          ./scripts/test-release-signing.ps1
+          ./scripts/test-release-workflow.ps1

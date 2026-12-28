@@ -1,5 +1,5 @@
-// Run with Node and Playwright installed, e.g. NODE_PATH pointing at a local node_modules.
-// node --test tests/site/check-site.cjs (optional PW_BROWSER=webkit or firefox)
+// See docs/validation.md for setup. Run npm test in tests/site.
+// Optional PW_BROWSER=webkit or firefox.
 // Set WEEKNUMBER_SITE_URL=https://weeknumber.voltura.se to check a deployment.
 const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,6 +43,45 @@ async function open(t, { width = 1366, height = 768, javaScriptEnabled = true, b
   assert.deepEqual(errors, []);
   return page;
 }
+
+test('download buttons and digests match all three packages in this release', async t => {
+  const page = await open(t);
+  const { version, full, standard, portable } = site.data.downloads;
+  assert.equal(version, JSON.parse(read('version.json')).version);
+  const releases = 'https://github.com/voltura/voltura-weeknumber/releases/';
+  const links = page.locator('#download a[href*="/releases/download/"]');
+  assert.equal(await links.count(), 3);
+  assert.equal(await page.locator('#download a[href*="/releases/tag/"]').getAttribute('href'),
+    releases + 'tag/v' + version);
+  for (const [i, file] of [full, standard, portable].entries()) {
+    assert.equal(await links.nth(i).getAttribute('href'), releases + 'download/v' + version + '/' + file.file);
+    assert.ok((await links.nth(i).textContent()).includes(file.mb + ' MB'));
+    assert.equal(await page.locator('#download dt').nth(i).textContent(), file.file);
+    assert.match(file.sha256, /^[0-9a-f]{64}$/);
+    assert.equal(await page.locator('#download dd code').nth(i).textContent(), file.sha256);
+  }
+});
+
+test('every language, theme and preview combination loads a matching image', async t => {
+  const page = await open(t, { width: 390, height: 844 });
+  const buttons = page.locator('button[data-screen]');
+  assert.equal(await buttons.count(), 4);
+  for (const language of ['en', 'sv']) {
+    if (language === 'sv') await page.click('#language');
+    for (const theme of ['dark', 'light']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.click('#theme');
+      for (const button of await buttons.all()) {
+        await button.click();
+        const path = '/docs/images/' + language + '/' + await button.getAttribute('data-screen') + '-' + theme + '.png';
+        assert.equal(await page.getAttribute('#zoom', 'href'), path);
+        assert.equal(await page.getAttribute('#preview', 'src'), path);
+        await page.locator('#preview').scrollIntoViewIfNeeded();
+        await page.locator('#preview').evaluate(image => image.decode());
+        assert.ok((await page.getAttribute('#preview', 'alt')).includes(await button.locator('strong').innerText()));
+      }
+    }
+  }
+});
 
 test('logo returns to the start from the help section', async t => {
   const page = await open(t);

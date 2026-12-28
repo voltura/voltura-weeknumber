@@ -4,6 +4,7 @@ updates:
     directories:
       - "/apps/windows"
       - "/tests/VolturaWeekNumber.Tests"
+      - "/tools/CodeStyle"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -15,6 +16,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  - package-ecosystem: "npm"
+    directory: "/tests/site"
+    schedule:
+      interval: "weekly"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
