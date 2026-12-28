@@ -20,7 +20,9 @@ The application ships Ical.Net 5.2.4 (MIT) for iCalendar parsing and recurrence,
 - `Ical.Net-LICENSE.md` — copyright Douglas Day, Rian Stockbower, and the ical-org Project.
 - `NodaTime-LICENSE.txt` and `NodaTime-NOTICE.txt` — includes attribution for code derived from Joda Time.
 
-Test dependencies are listed in `tests/VolturaWeekNumber.Tests/VolturaWeekNumber.Tests.csproj` and its lock file; they are not shipped with the application. NSIS builds the installers and is not an application runtime dependency.
+The desktop tests use the packages listed in `tests/VolturaWeekNumber.Tests/VolturaWeekNumber.Tests.csproj` and its lock file. The website tests use [Playwright](https://github.com/microsoft/playwright) (Apache-2.0) with versions recorded in `tests/site/package-lock.json`. These tools run during development and verification. NSIS builds the installers. The Windows application ships without the test tools or their browsers.
+
+The website hosts Instrument Sans under the [SIL Open Font License](https://github.com/voltura/voltura-weeknumber/blob/main/assets/brand/instrument-sans-OFL.txt).
 
 Voltura-owned source attribution is recorded in [NOTICE.md](NOTICE.md). Third-party authors and vendors do not endorse Voltura WeekNumber or Voltura AB. Their software remains subject to its own license and warranty terms.
 

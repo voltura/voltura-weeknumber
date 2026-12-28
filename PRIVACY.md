@@ -6,11 +6,11 @@ Voltura WeekNumber is a desktop calendar utility from Voltura AB. It requires no
 
 - **Installed app:** `%LOCALAPPDATA%\Voltura\WeekNumber` holds settings, optional application logs, setup diagnostics, and downloaded update data.
 - **Portable app:** the `Data` folder beside `VolturaWeekNumber.exe` holds settings and optional application logs.
-- **Settings:** `settings.json` stores language, appearance, calendar rules, notification choices, autostart preference, logging, and automatic-update preference.
+- `settings.json` stores language, appearance, calendar rules, assigned shortcuts, notification choices, autostart, logging and update preferences.
 - **Imported calendars:** `Calendars` inside the app's data folder stores local copies of imported `.ics` content and source metadata. These can contain private event titles, locations, and descriptions. Imports are never uploaded, synchronized, or included in settings exports. Remove them through **Calendars…** in the tray calendar; the original files remain where you saved them.
 - **Optional logging:** disabled by default. `application.log` and its rotated `.1` file contain operational events and error types, with rotation at approximately 1 MiB. Explicit display diagnostics also record display geometry and DPI information.
 - **Setup diagnostics:** `setup.log` records installer output and is replaced on each installation attempt. Diagnostic output may contain local paths.
-- **Exports:** settings backups and exported icons are written to locations you choose.
+- Settings backups, exported icons and iCalendar week markers are written to locations you choose.
 
 Starting with Windows creates an application-specific entry in the current user's Windows registry. The installed app also has uninstall registration and a Start menu shortcut.
 
@@ -24,11 +24,11 @@ The promo site uses GitHub Pages. The browser calculates the interactive ISO wee
 
 Importing a calendar from a web address downloads it from that address and any redirects. The calendar provider receives the requested address, including its query parameters, and normal network information such as your IP address. This happens only when you import or replace a calendar; there is no automatic refresh. The app stores the downloaded calendar and its filename without separately saving the entered web address.
 
-Automatic updates are enabled by default for installed copies and can be disabled on the About page. Update checks use the GitHub API; update metadata, signatures, and installers are downloaded from GitHub release infrastructure over HTTPS. Requests include an application user-agent, and the server receives normal network information such as your IP address and the requested resource. Settings and calendar lookups are not attached to these requests. You choose when to install the downloaded update.
+Installed copies enable automatic updates by default. You can turn them off on the About page. Update checks use the GitHub API and download metadata, signatures and installers from GitHub over HTTPS. The user-agent identifies WeekNumber and the running version. GitHub receives normal network information such as your IP address and the requested resource. Settings and calendar lookups stay on your computer. You choose when to install the downloaded update.
 
 The standard installer may contact Microsoft to download the .NET Desktop Runtime. The offline installer and portable ZIP include the runtime. Portable copies do not use the in-app updater.
 
-Opening project, release, or donation links opens the relevant website in your browser. GitHub, Microsoft, Ko-fi, and PayPal handle requests under their own privacy policies. Repository pages may display externally hosted Shields.io badges; those requests belong to viewing the page, not running the desktop app.
+Opening project, video, release or donation links opens the relevant website in your browser. GitHub, Microsoft, YouTube, Ko-fi and PayPal handle requests under their own privacy policies.
 
 ## Removing data and sharing diagnostics
 

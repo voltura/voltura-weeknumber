@@ -24,8 +24,8 @@
       if (localStorage.getItem('weeknumber-theme') === 'light') document.documentElement.dataset.theme = 'light';
     } catch {}
   </script>
-  <link rel="stylesheet" href="/assets/css/style.css">
-  <script src="/assets/site.js" defer></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v={{ site.data.downloads.version }}">
+  <script src="/assets/site.js?v={{ site.data.downloads.version }}" defer></script>
 </head>
 <body id="top">
   {{ content }}

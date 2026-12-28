@@ -5,33 +5,85 @@ Run commands from the repository root on Windows. See [Contributing](../CONTRIBU
 ## Build and automated checks
 
 ```powershell
-./scripts/build.ps1
+dotnet restore VolturaWeekNumber.slnx --locked-mode
+dotnet restore tools/CodeStyle/CodeStyle.csproj --locked-mode
+./scripts/verify.ps1
 ```
 
 This builds Release with locked dependencies and runs the Microsoft.Testing.Platform xUnit suite. Tests cover calendar boundaries and rules, date-span and date conversions, midnight scheduling, notification deduplication, settings persistence and language import/export, Windows-language detection (including Chinese scripts and regions), translation completeness, localized runtime and tray states, the always-on-top controls, minimum-width button labels, icon frames, UI state, monitor placement, and signed update handling with simulated HTTP responses.
 
-For installer or packaging changes:
+`verify.ps1` also checks PowerShell syntax, runtime detection, rollback, temporary-key signing and simulated release publication. The release fixtures deliberately trigger error messages. Each expected failure is followed by a passing assertion. No real release is created.
+
+For installer or packaging changes, test both PowerShell editions. The commands below run the maintenance helpers in separate, marked directories.
 
 ```powershell
 ./scripts/package.ps1
 ./scripts/test-installer.ps1
+Copy-Item artifacts/installer-test-results.json artifacts/installer-test-results-7.json
+./scripts/test-installer.ps1 -ShellPath powershell.exe
+powershell.exe -NoProfile -File ./scripts/test-maintenance-recovery.ps1
+powershell.exe -NoProfile -File ./scripts/test-prerequisite.ps1
 ```
 
 Packaging runs build and tests before creating both NSIS installers with warnings treated as errors and a self-contained portable ZIP in `artifacts/publish`. Installer tests exercise the maintenance helper in marked isolated directories and write `artifacts/installer-test-results.json`. They do not replace clean-machine testing of the actual installer and Windows integration.
 
 The test suite checks that the installer's language identifiers and native labels match the application catalog and that all four setup messages and six runtime-stage labels exist for every language. NSIS supplies 21 wizard translations; `installer/languages/Cantonese.nsh` and `Cantonese.nlf` supply written Cantonese. Keep the `.nlf` file encoded as UTF-8 with a BOM so NSIS reads its characters correctly. `/WX` rejects missing wizard strings during packaging. When changing installer languages, inspect the actual language picker and welcome/license pages in both variants, including Cantonese, Simplified/Traditional Chinese, Japanese, and Korean. Cancel before installation when reviewing on a development machine.
 
+## Dependency checks
+
+Restore both the application solution and the standalone formatting tool from their lock files. Review transitive packages as well as direct references. Check the dependency path with `dotnet nuget why` before overriding a version selected by a test runner.
+
+```powershell
+foreach ($project in 'VolturaWeekNumber.slnx', 'tools/CodeStyle/CodeStyle.csproj') {
+    dotnet restore $project --locked-mode --force-evaluate --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all
+    dotnet package list --project $project --no-restore --vulnerable --include-transitive
+    dotnet package list --project $project --no-restore --deprecated --include-transitive
+    dotnet package list --project $project --no-restore --outdated --include-transitive
+}
+```
+
+Compare `global.json` with the supported SDK patches. Check the exact runtime versions in `artifacts/payload-full/VolturaWeekNumber.runtimeconfig.json` and the portable archive. Check the workflow commit pins, NSIS, PSScriptAnalyzer and the signing tools separately. Dependabot checks NuGet, website test packages and GitHub Actions weekly.
+
+## Website tests
+
+From the repository root with Node.js 26 and npm installed, run the following in PowerShell. Browser binaries are only needed for testing.
+
+```powershell
+Push-Location tests/site
+try {
+    npm ci --ignore-scripts
+    npm audit
+    npm outdated
+    npx --no-install playwright install chromium webkit
+    foreach ($engine in 'chromium', 'webkit') {
+        $env:PW_BROWSER = $engine
+        npm test
+        if ($LASTEXITCODE) { throw "Website tests failed in $engine" }
+    }
+}
+finally {
+    Remove-Item Env:PW_BROWSER -ErrorAction SilentlyContinue
+    Pop-Location
+}
+```
+
+The tests render the layout and `_data/downloads.json` in memory. To check a published version, set `$env:WEEKNUMBER_SITE_URL = 'https://weeknumber.voltura.se'` before running the browser checks and remove that variable afterward. The checkout must match the release on the site. Browser tests verify links, displayed sizes, digests and all screenshot combinations. Download and verify the actual release files separately.
+
 ## Release a version
 
-From `C:\Users\joaki\source\repos\voltura-weeknumber`, run:
+Run from the repository root on the branch intended for publication. Review `git status` first. The default command publishes and includes all unignored changes.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\release.ps1
-# Or select the version explicitly:
-pwsh -NoProfile -File .\scripts\release.ps1 -Version 1.1.0
 ```
 
-Publication is the default; the old `-Publish` switch has been removed. `-KeyPath` defaults to `WEEKNUMBER_KEYPATH` in the current process environment. You can override it with `-KeyPath 'C:\Users\joaki\newkey'`. Open a new terminal after setting a persistent Windows environment variable. Missing key configuration or a nonexistent key file stops the command before staging, committing, or pushing anything.
+To prepare a newer version locally without publishing, run this command with `$nextVersion` set to the intended stable version.
+
+```powershell
+pwsh -NoProfile -File .\scripts\release.ps1 -Version $nextVersion -PrepareOnly
+```
+
+Each component of `x.y.z` must be between 0 and 65534. `-KeyPath` defaults to `WEEKNUMBER_KEYPATH` in the current process environment. Open a new terminal after changing persistent environment variables. A missing key or a key inside the checkout stops publication.
 
 The command checks GitHub releases and reuses a version in `version.json` that is newer than the existing stable version numbers (including reserved draft versions). Otherwise it prompts for a stable `x.y.z` version. An explicit `-Version` must also be newer. GitHub authentication/network errors stop the release instead of being treated as an absent release.
 
@@ -47,7 +99,7 @@ Add `-NoTests` to skip test execution, including the UI tests: `pwsh -NoProfile 
 
 The signing passphrase still comes from `VOLTURA_AIR_UPDATE_SIGNING_PASSPHRASE`. If unset, empty, or whitespace, it prompts securely. The passphrase and matching key are validated before building or packaging; signing reuses the unlocked key without a second prompt. Standalone `scripts/sign-update.ps1` retains its explicit `-KeyPath` parameter and the same passphrase behavior. Keep private keys outside the repository.
 
-Run `scripts/verify.ps1` to include signing and release-workflow regression checks with temporary keys and simulated editing, packaging, Git changes, and publication.
+The release command compares the names and hashes of tracked and unignored files before and after packaging. It stops if the inputs change. After pushing it verifies that the remote branch tip equals the release commit. The website metadata is generated from the signed files. If testing prepared installers in a sandbox, publish the exact bytes tested or repeat the acceptance checks after repackaging.
 
 ## UI captures
 
@@ -60,7 +112,7 @@ $reviewRoot = Join-Path (Get-Location) 'artifacts/ui-review'
 ./apps/windows/bin/Release/net10.0-windows/VolturaWeekNumber.exe --isolated-test-mode "$reviewRoot/profile" --render-review "$reviewRoot/images"
 ```
 
-The README screenshot is stored in `docs/images/en/window-light.png`; refresh it from `window-light.png` when the main page changes.
+The README screenshot is `docs/images/en/window-light.png`. Isolated review captures set the second Date span endpoint two weeks ahead to show a worked example. Normal app launches keep both dates at today.
 
 ## Display and idle diagnostics
 
@@ -102,7 +154,7 @@ Recurrence validation also conservatively bounds the intermediate BY-part expans
 
 Explicit recurrence-period endpoints are indexed once per event during each query, preserving the first matching endpoint without repeated scans. Retained calendar text has a combined 50 MiB UTF-16 limit, checked on import, replacement, and loading saved sources. Replacement excludes the old source from that budget. Saved sources exceeding the budget remain on disk and appear with the existing limit error in the calendar manager.
 
-Automated import coverage includes recurrence exclusions/overrides/cancellations, time-zone and DST conversion, floating times, duration and all-day overlap, duplicate detection, failed replacement/write preservation, and restart persistence. Inputs are limited to 10 MiB and 20,000 event components per file, 100 sources, and 10,000 evaluated occurrences per range. On a fresh projection, the engine can prune expired series with a safe end bound and advance plain weekly schedules by whole intervals. Overrides and complex patterns keep their original history. A conservative limit of 10,000 recurrence intervals per source bounds the remaining traversal, including exception rules. Excessive or unsupported sources produce a named error while healthy sources remain visible. Replacement preflight also checks the aggregate occurrence budget. Sources are stored atomically beneath the selected profile's `Calendars` directory.
+Automated import coverage includes revisions, exclusions, moved and cancelled events, date-line and daylight saving transitions, floating times, duration and all-day overlap. Storage tests cover failed replacement, partial downloads, damaged UTF-8, saved content digests and restart persistence. Inputs are limited to 10 MiB and 20,000 event components per file, 100 sources and 10,000 evaluated occurrences per range. The engine can prune expired rules without dropping later additions or exceptions. It advances simple daily and weekly schedules by whole intervals while preserving elapsed duration. A conservative limit of 10,000 recurrence intervals per source bounds the remaining traversal, including exception rules. Excessive or unsupported sources produce a named error while healthy sources remain visible. Replacement preflight also checks the aggregate occurrence budget. Sources are stored atomically beneath the selected profile's `Calendars` directory.
 
 Set `VOLTURA_CALENDAR_REVIEW` to an ignored artifact directory when running import UI tests for event-dot and detail captures. Check long titles/descriptions, multiple sources, all-day and midnight events, light/dark/high-contrast appearance, keyboard navigation, and localized labels. On real Explorer, verify unpinned focus transfers between both windows, owned dialogs and menus, outside dismissal, Escape while pinned, dragging, repeated tray clicks, and placement at both screen edges on mixed-DPI monitors. Native input and physical monitor checks remain manual acceptance gates.
 

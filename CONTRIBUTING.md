@@ -13,16 +13,20 @@ Keep calendar rules independent of the UI language, preserve local settings, and
 
 ## Build and run
 
-Use Windows, the .NET 10 SDK selected by `global.json` (10.0.405 with patch roll-forward), and PowerShell 7.6. Installer packaging also requires NSIS available at the path used by `scripts/package.ps1`.
+Use Windows, the .NET 10 SDK selected by `global.json` (10.0.405 with patch roll-forward), PowerShell 7.6 or newer and PSScriptAnalyzer 1.25.0. The optional [website checks](docs/validation.md#website-tests) use Node.js 26 and the locked Playwright development dependency.
 
 ```powershell
 git clone https://github.com/voltura/voltura-weeknumber.git
 cd voltura-weeknumber
-./scripts/build.ps1
+dotnet restore VolturaWeekNumber.slnx --locked-mode
+dotnet restore tools/CodeStyle/CodeStyle.csproj --locked-mode
+./scripts/verify.ps1
 dotnet run --project apps/windows/VolturaWeekNumber.csproj
 ```
 
-The build script restores locked dependencies, builds Release, and runs the xUnit suite. Update and commit the relevant NuGet lock files when intentionally changing package dependencies.
+Verification checks source formatting, builds Release, runs the xUnit suite and exercises installer recovery, prerequisites, signing and publication with temporary fixtures. Update the relevant lock files when changing dependencies.
+
+Maintainers packaging a release also need NSIS, Windows SDK SignTool and access to the configured certificate and timestamp service. The [release guide](docs/validation.md#release-a-version) describes the separate update signing key.
 
 ```powershell
 ./scripts/package.ps1

@@ -4,7 +4,7 @@ See the week number beside the Windows clock. Click it for a compact calendar or
 
 [Try the live ISO calendar and download for Windows](https://weeknumber.voltura.se/) · [Latest release](https://github.com/voltura/voltura-weeknumber/releases/latest) · [Two-minute walkthrough](https://youtu.be/VJrlVT-3_Gs)
 
-![WeekNumber showing the date range, ISO rule and copy controls for week 52](docs/images/en/window-light.png)
+![WeekNumber showing the date range and copy controls for ISO week 53 across New Year](docs/images/en/window-light.png)
 
 ## Choose a Windows x64 download
 
@@ -19,7 +19,7 @@ The installers are self-signed by Voltura AB. Windows may show an unknown publis
 ## Everyday use
 
 - Look for the calendar icon beside the clock or in the hidden icons menu. Left-click to toggle the calendar, right-click for the main window, preferences and Exit. Closing the main window leaves the icon running.
-- Press **Ctrl+L** on the Week number tab. Try a local date, **2027-W03**, **W12**, **v. 12** or **+6**. Press **Enter** to see the range. Choose Today to resume following the current date.
+- Press **Ctrl+L** on the Week number tab. Try a local date, **2027-W03**, **W12**, **v. 12** or **+6**. Press **Enter** to see the range. Choose Today or enter **+0** to resume following the current date.
 - **Ctrl+C** copies a reference when no text is selected. Use the split button for ten formats. Right-click a week or date in either calendar, or focus it and press **Shift+F10**.
 - Follow Windows week rules, choose ISO 8601 or set your own. The UI language is independent of the rules. Choose from 22 languages and system, light or dark appearance.
 - Pin either window, assign separate shortcuts to open the two views, customize or export the tray icon, and back up your preferences.
@@ -27,7 +27,7 @@ The installers are self-signed by Voltura AB. Windows may show an unknown publis
 
 ## Calendars and privacy
 
-Open a local .ics file or import a web address to show events in the tray calendar. Each source is a local snapshot. Replace or remove it under Calendars. Imports do not sync automatically. [Export week markers](docs/calendar-export.md) for a week, month or year.
+Open a local .ics file or import a web address to show events in the tray calendar. Each source is a local snapshot. Replace or remove it under Calendars. Imports do not sync automatically. A failed replacement leaves the saved copy intact. [Export week markers](docs/calendar-export.md) for a week, month or year.
 
 ![The tray calendar with an imported event and its details](docs/images/voltura-weeknumber-calendar-event-dark.png)
 

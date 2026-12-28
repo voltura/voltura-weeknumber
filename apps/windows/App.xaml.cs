@@ -144,6 +144,9 @@ public partial class App : System.Windows.Application
                     CalendarIconRenderer.EncodeIco(53, IconAppearance.Resolve(new(), false))
                 );
 
+                // Show a worked example in isolated review captures.
+                _runtime.Model.DateSpan.SecondDate = DateTime.Today.AddDays(14);
+
                 foreach (var theme in new[] { "light", "dark" })
                 {
                     Ui.ThemeManager.Apply(theme);
