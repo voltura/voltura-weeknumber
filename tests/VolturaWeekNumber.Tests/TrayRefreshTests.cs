@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using VolturaWeekNumber.Features.Calendar;
@@ -76,6 +78,51 @@ public sealed class TrayRefreshTests(WpfTestFixture fixture)
         finally
         {
             CultureInfo.CurrentCulture = previous;
+        }
+    });
+
+    [Fact]
+    public void AutomationCanNameIsoItemsOutsideTheWindowsCalendarRange() => fixture.Run(() =>
+    {
+        var previous = CultureInfo.CurrentCulture;
+        var model = new TrayCalendarViewModel();
+
+        try
+        {
+            Strings.Current.SetLanguage("en");
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+            model.Refresh(new(CalendarMode.Iso), new(1800, 1, 1));
+            model.Today();
+
+            var week = model.Month.Weeks[0];
+            var day = week.Days.First(item => item.Date is not null);
+
+            day.SetEventCount(2);
+            Assert.Equal(week.AccessibleName, AutomationName(week));
+            Assert.Equal(day.EventAccessibleName, AutomationName(day));
+            model.Month.ZoomOut(CalendarZoom.Year);
+
+            var month = model.Month.Months[0];
+
+            Assert.Equal(month.AccessibleName, AutomationName(month));
+            model.ZoomOut();
+            Assert.Equal(model.Items[0].TooltipText, AutomationName(model.Items[0]));
+            model.ZoomOut();
+            Assert.Equal(model.Items[0].TooltipText, AutomationName(model.Items[0]));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+
+        static string AutomationName(object item)
+        {
+            // Without a realized container, WPF falls back to the data item's text.
+            var list = new ListBox();
+
+            list.Items.Add(item);
+
+            return new ListBoxItemAutomationPeer(item, new ListBoxAutomationPeer(list)).GetName();
         }
     });
 

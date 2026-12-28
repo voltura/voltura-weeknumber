@@ -16,6 +16,9 @@ internal sealed record CalendarDayItem(DateOnly? Date, string Number, string Wee
         ? AccessibleName
         : AccessibleName + " · "
         + string.Format(Strings.Current.Culture, Strings.Current["CalendarEventCount"], _eventCount);
+    // WPF's item automation peers can fall back to ToString before a template
+    // exists. Formatting raw dates here can exceed the Windows calendar's range.
+    public override string ToString() => EventAccessibleName;
     internal void SetEventCount(int count)
     {
         _eventCount = count;
@@ -28,10 +31,14 @@ internal sealed record CalendarWeekItem(CalendarWeek Week, string NumberText, st
     string AccessibleName, bool IsCurrent, IReadOnlyList<CalendarDayItem> Days)
 {
     public string CompactNumberText => string.Join(" / ", Week.Numbers.Select(number => number.ToString("D2", CultureInfo.InvariantCulture)));
+    public override string ToString() => AccessibleName;
 }
 
 internal sealed record CalendarMonthItem(DateOnly Date, string Name, string AccessibleName,
-    IReadOnlyList<CalendarWeekItem> Weeks);
+    IReadOnlyList<CalendarWeekItem> Weeks)
+{
+    public override string ToString() => AccessibleName;
+}
 
 internal sealed class CalendarBrowserViewModel : INotifyPropertyChanged
 {

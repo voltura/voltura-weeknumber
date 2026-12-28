@@ -14,6 +14,7 @@ internal sealed record CalendarPickerItem(DateOnly? Date, string Label, string A
     public string TooltipText => WeekDescription.Length == 0
         ? AccessibleName
         : $"{AccessibleName} · {WeekDescription}";
+    public override string ToString() => TooltipText;
 }
 
 internal sealed class TrayCalendarViewModel : INotifyPropertyChanged
